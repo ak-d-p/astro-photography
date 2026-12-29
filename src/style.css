@@ -494,3 +494,8 @@ body.red {
 .red #sheet img {
   filter: url(#red-light);
 }
+summary {
+  min-height: 48px;
+  line-height: 48px;
+  cursor: pointer;
+}

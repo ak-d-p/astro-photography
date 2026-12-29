@@ -18,3 +18,6 @@ Lab recovered a known crop offset from a single public Hubble composite. Orchest
 
 ## 4 · Software integration
 Headless Chromium with generated local fixtures passed import, removal, rebuild after reload, preview and JSON export and session deletion at 10, 20, 75, 250 inputs. A simulated camera completed a timed ten-frame run plus dark and flat sample saves. No thermal, battery, efficiency, beginner or real rival data. Next acquire independent handset sessions. Never pool simulated and real runs.
+
+## 5 · Motion controls
+Optional angular limit divides the user's tolerance by the recent angular speed and snaps down to a supported manual shutter. Only tested arithmetic and invalid inputs. Constant future speed is an unproven assumption. No automatic trigger or claim of blur accuracy. Mocked heading change paused capture and returning resumed it. Next compare actual exposure metadata and independently labeled star shapes on held-out runs.

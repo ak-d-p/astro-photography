@@ -52,3 +52,9 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// Asset changes alone do not otherwise invalidate JVM unit test outputs.
+tasks.withType(Test).configureEach {
+    inputs.dir(rootProject.file('../dist'))
+    inputs.dir(file('src/main/assets/public'))
+}

@@ -1,3 +1,4 @@
+import { motionLimit } from './exposure.js'
 import { native, download, clearExports } from './export.js'
 import { sky, delta, separation } from './sky.js'
 import { draw } from './chart.js'
@@ -225,10 +226,14 @@ on('#map', (e) => {
   if (h && dist(h) < 22) choose(h.t)
 })
 
+function shutter() {
+  return camera.controls.find((c) => c.key === 'exposureTime')
+}
+
 function instrument() {
   const { rms, aim, aligned, relative } = reading()
   text('time', new Date().toISOString().slice(11, 19) + ' UTC')
-  if (Date.now() - lastChart > 15000) refresh()
+  if (stage < 6 && Date.now() - lastChart > 15000) refresh()
   if (!map.hidden && performance.now() - lastDraw > (aim ? 200 : 1000)) {
     hits = draw(map, chart, target, aim)
     lastDraw = performance.now()
@@ -261,7 +266,20 @@ function instrument() {
           '°/s · ' +
           (rms < baseline ? 'Motion decreased.' : 'Try a firmer rest.'),
   )
-  text('#alignment', aligned ? 'Star offset set' : 'Uncalibrated')
+  text('#alignment', aligned && aim ? 'Star offset set' : 'Uncalibrated')
+  if ($('#arcsec')) {
+    const arcsec = +$('#arcsec').value
+    let message = 'Leave blank to keep the camera setting.'
+    if (arcsec) {
+      try {
+        message =
+          'Estimated request now · ' + (motionLimit(shutter(), rms, arcsec) / 10).toFixed(2) + ' ms'
+      } catch (e) {
+        message = e.message
+      }
+    }
+    text('#estimate', message)
+  }
   if (stage === 6 && origin && aim) {
     const offset = separation(origin, aim)
     text('#drift', deg(offset) + ' from launch')
@@ -407,6 +425,9 @@ function render() {
         ? 'Try 10 for a short bright-target test.'
         : 'Try 75 for a faint field if the support holds.') +
       ' Keep the screen open. Exposure depends on this camera.</p>'
+    if (shutter())
+      panel +=
+        '<details><summary>Motion limit · experimental</summary><p>After the timer, shorten the shutter once using recent gyro speed. This assumes constant rotation. Actual blur can differ.</p><label>Allowed movement · arcseconds<input id="arcsec" type="number" min="0.01" step="any" placeholder="Off"></label><p id="estimate"></p></details>'
     foot = primary('launch', 'Launch with timer') + button('cancel', 'Return to chart')
     navigator.storage
       ?.estimate?.()
@@ -518,6 +539,7 @@ function controls() {
 function go(n) {
   error('')
   stage = n
+  if (n < 6 && Date.now() - lastChart > 15000) refresh()
   if (n < 3 || n === 8) camera.stop()
   render()
 }
@@ -659,24 +681,22 @@ function progress() {
   )
   const strip = $('#history')
   const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 5
-  const markup = session.rows
-    .map(
-      ({ id, meta, result: r }) =>
-        '<button data-id="' +
-        id +
-        '" class="' +
-        (r && !(r.used || r.usable) ? 'warn' : '') +
-        '">' +
-        (r && !(r.used || r.usable)
-          ? '×'
-          : meta.kind === 'light'
-            ? ''
-            : meta.kind[0].toUpperCase()) +
-        id +
-        '</button>',
-    )
-    .join('')
-  if (strip.innerHTML !== markup) strip.innerHTML = markup
+  // Keep existing buttons mounted so a new result cannot cancel an observer's tap.
+  if (strip.childElementCount > session.rows.length) strip.replaceChildren()
+  session.rows.forEach(({ id, meta, result: r }, index) => {
+    let item = strip.children[index]
+    if (!item) {
+      item = document.createElement('button')
+      item.dataset.id = id
+      strip.append(item)
+    }
+    const rejected = r && !(r.used || r.usable)
+    const prefix = rejected ? '×' : meta.kind === 'light' ? '' : meta.kind[0].toUpperCase()
+    if (item.textContent !== prefix + id) {
+      item.className = rejected ? 'warn' : ''
+      item.textContent = prefix + id
+    }
+  })
   if (atEnd) strip.scrollLeft = strip.scrollWidth
   if (stage === 6) {
     $('#override').hidden = !slip
@@ -753,6 +773,8 @@ async function run(files = null) {
   stop = false
   slip = false
   origin = null
+  const input = $('#arcsec')
+  const tolerance = !files && input?.value ? Number(input.value) : null
   const launch = performance.now()
   goal = session.lights.length + (files ? files.length : plan)
   go(6)
@@ -767,6 +789,11 @@ async function run(files = null) {
       while (!stop && performance.now() < end) {
         text('#status', 'Hands off · ' + Math.ceil((end - performance.now()) / 1000) + ' s')
         await sleep(100)
+      }
+      if (!stop && tolerance !== null) {
+        const request = motionLimit(shutter(), reading().rms, tolerance)
+        await camera.set('exposureTime', request)
+        text('#drift', 'Requested ' + (request / 10).toFixed(2) + ' ms')
       }
       origin = reading().aim
     } else $('#more').hidden = true
@@ -787,6 +814,8 @@ async function run(files = null) {
             target: target.name,
             requestedAt: Date.now(),
             requestMs: performance.now() - launch,
+            motionToleranceArcsec: tolerance,
+            requestedSettings: { ...camera.manual },
             motion: reading(),
           }
       const blob = files ? files[i++] : await camera.photo()
@@ -799,7 +828,7 @@ async function run(files = null) {
     }
   } catch (err) {
     running = false
-    go(session.rows.length ? 8 : files ? 0 : 5)
+    go(files ? (session.rows.length ? 8 : 0) : camera.track?.readyState === 'live' ? 5 : 3)
     error('Stopped after ' + session.lights.length + ' saved. ' + err.message)
     return
   } finally {

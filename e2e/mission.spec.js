@@ -94,3 +94,42 @@ test('mocked camera mission saves ten unattended captures and calibration sample
   await page.click('#reveal')
   await expect(page.locator('h1')).toHaveText('Single / Stack')
 })
+
+test('simulated orientation slip pauses capture, returns and accepts early stop', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('site', JSON.stringify({ lat: 37, lon: -122 }))
+    window.heading = 0
+    setInterval(() => {
+      const event = new Event('deviceorientationabsolute')
+      Object.assign(event, { absolute: true, alpha: window.heading, beta: 90, gamma: 0 })
+      window.dispatchEvent(event)
+    }, 50)
+  })
+  await page.goto('/')
+  await page.click('#next')
+  await page.click('#motion')
+  await expect(page.locator('#guide')).toContainText('away')
+  await page.click('#next')
+  await page.click('#next')
+  await page.click('#open')
+  await page.click('#next')
+  await page.click('#next')
+  await page.selectOption('#delay', '3')
+  await page.selectOption('#plan', '75')
+  await page.click('#launch')
+  await page.click('#more')
+  await expect(page.locator('#counts')).toContainText('/85')
+  await expect(page.locator('#history button').first()).toBeVisible({ timeout: 10000 })
+  await page.evaluate(() => (window.heading = 10))
+  await expect(page.locator('#status')).toContainText('Paused')
+  const n = await page.locator('#history button').count()
+  await page.waitForTimeout(500)
+  await expect(page.locator('#history button')).toHaveCount(n)
+  await page.evaluate(() => (window.heading = 0))
+  await expect(page.locator('#history button').nth(n)).toBeVisible()
+  await page.click('#stop')
+  await expect(page.locator('#reveal')).toBeVisible()
+  expect(await page.locator('#history button').count()).toBeLessThan(85)
+})

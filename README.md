@@ -20,3 +20,9 @@ cd android
 ```
 
 The Android JVM test compares the bundle with dist. Use an up-to-date Android System WebView with module workers, OffscreenCanvas and IndexedDB. Native hardware tests require a physical device. No store signing keys in the repo.
+
+## Field use
+
+Session log exports are local JSON. Treat timing, orientations, original EXIF and location as private. Native export opens the platform share sheet only after the user asks. Browser storage can be evicted. No per-frame crash guarantee. See [field status](bench/TARGETS.md) and [known limits](HANDOFF.md).
+
+The iPhone packaging work is on `wip/ios-device-build` pending Xcode and handset testing. Use that branch's build instructions.
