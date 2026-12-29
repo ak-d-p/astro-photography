@@ -6,3 +6,6 @@ Benchmark first. See bench/README.md for acceptance criteria and research/LOG.md
 
 ## Local storage checkpoint
 See README for toolchain. Capacitor 7, Vite and plain ES modules to share an offline instrument with both mobile shells. IndexedDB commits original and metadata atomically and requests strict durability. One session, never overwrite. No crash guarantee. Storage unit tests include 250 tiny records. Scout sources and unverified leads in research/SCOUT.md. Bench noise prefixes now require explicitly accepted frames. Next integrate camera, sky and stack.
+
+## Sky checkpoint
+src/sky.js rotates 5,044 J2000 stars and constellation lines into the local sky and computes topocentric planet positions offline. Data attribution in public/credits.txt. No proper motion, terrain or atmospheric refraction correction. Rear camera normal and angular distances are mathematical estimates. Two geometry tests pass including equinox and Polaris. No sensor precision claim. Next wire chart and mission UI.
