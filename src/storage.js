@@ -115,6 +115,17 @@ export async function listFrames() {
   })
 }
 
+// Without this grant the system can delete every original when space runs low.
+// Returns false when the grant is refused, unsupported or unknown.
+export async function protectFrames() {
+  try {
+    const storage = navigator.storage
+    return (await storage.persisted()) || (await storage.persist())
+  } catch {
+    return false
+  }
+}
+
 // Call only after explicit confirmation and once capture and processing have drained.
 export async function clearFrames() {
   await transact(both, 'readwrite', tx => {

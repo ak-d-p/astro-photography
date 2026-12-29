@@ -5,7 +5,7 @@ import { draw } from './chart.js'
 import { enable, align, reading, resetAlign } from './sensors.js'
 import { Camera } from './camera.js'
 import { Session } from './session.js'
-import { getFrame } from './storage.js'
+import { getFrame, protectFrames } from './storage.js'
 
 const $ = (selector) => document.querySelector(selector)
 const html = (selector, markup) => {
@@ -424,11 +424,17 @@ function render() {
       (target.kind === 'Star' || target.kind === 'Planet' || target.name === 'Moon'
         ? 'Try 10 for a short bright-target test.'
         : 'Try 75 for a faint field if the support holds.') +
-      ' Keep the screen open. Exposure depends on this camera.</p>'
+      ' Keep the screen open. Exposure depends on this camera.</p>' +
+      '<p class="warn" id="unprotected" hidden>Storage not protected. This device can delete saved photos when space runs low. Export your originals soon after capture.</p>'
     if (shutter())
       panel +=
         '<details><summary>Motion limit · experimental</summary><p>After the timer, shorten the shutter once using recent gyro speed. This assumes constant rotation. Actual blur can differ.</p><label>Allowed movement · arcseconds<input id="arcsec" type="number" min="0.01" step="any" placeholder="Off"></label><p id="estimate"></p></details>'
     foot = primary('launch', 'Launch with timer') + button('cancel', 'Return to chart')
+    // Some browsers ask the user first, so do not hold up the launch.
+    protectFrames().then((safe) => {
+      const el = $('#unprotected')
+      if (el) el.hidden = safe
+    })
     navigator.storage
       ?.estimate?.()
       .then(({ quota, usage }) => {
