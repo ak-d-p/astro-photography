@@ -27,9 +27,17 @@ def snr(t, sky, read, gap):
 
 
 if __name__ == '__main__':
-    print('sky read gap |' + ''.join(f'{t:6.2f}' for t in SUBS) + '  s')
+    print('sky read gap |' + ''.join(f'{t:6.2f}' for t in SUBS) + '  s    peak')
+    inside = 0
     for sky in (2, 20):
         for read in (1, 2, 4, 8):
             for gap in (0, 0.2, 2):
                 row = [snr(t, sky, read, gap) for t in SUBS]
-                print(f'{sky:3} {read:4} {gap:3} |' + ''.join(f'{v / max(row):6.2f}' for v in row))
+                print(f'{sky:3} {read:4} {gap:3} |' + ''.join(f'{v / max(row):6.2f}' for v in row)
+                      + f'{SUBS[row.index(max(row))]:10.2f} s')
+                inside += 4 <= SUBS[row.index(max(row))] <= 10
+    print(f'Peak at 4 to 10 s in {inside} of 24 rows')
+    best = max(snr(t, 2, 2, 0) for t in SUBS)
+    for gap in (0, 2):
+        print(f'0.5 s, sky 2, read 2, gap {gap} s: '
+              f'{snr(0.5, 2, 2, gap) / best:.3f} of the best no-gap SNR')
