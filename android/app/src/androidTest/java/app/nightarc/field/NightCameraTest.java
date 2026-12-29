@@ -167,10 +167,17 @@ public class NightCameraTest {
                 + "const size = (await r.arrayBuffer()).byteLength;"
                 + "const before = (await p.photos()).photos.length;"
                 + "const { uri } = await p.locate({ name: photo.name });"
+                + "const f = c.Plugins.Filesystem, to = 'Night Arc/test/lights/light-0001.dng';"
+                + "await f.writeFile({ directory: 'DOCUMENTS', path: 'Night Arc/test/lights/light-0001.jpg',"
+                + " data: 'AAAA', recursive: true });"
+                + "await f.copy({ from: 'night-arc-originals/' + photo.name + '.dng', directory: 'DATA',"
+                + " to, toDirectory: 'DOCUMENTS' });"
+                + "const copied = (await f.stat({ directory: 'DOCUMENTS', path: to })).size;"
+                + "await f.rmdir({ directory: 'DOCUMENTS', path: 'Night Arc/test', recursive: true });"
                 + "await p.remove({ name: photo.name });"
                 + "const after = (await p.photos()).photos.length;"
                 + "await p.clear(); await p.stop();"
-                + "return { ok: size === photo.jpegBytes && size > 0, before, after, uri,"
+                + "return { ok: size === photo.jpegBytes && size > 0, before, after, uri, copied,"
                 + " raw: photo.rawBytes, exposure: photo.details.actual.exposureNs };"
                 + "})().then(v => window.testResult = JSON.stringify(v),"
                 + " e => window.testResult = JSON.stringify({ error: String(e && e.message || e) }))";
@@ -185,6 +192,7 @@ public class NightCameraTest {
             assertEquals(0, result.getInt("after"));
             assertTrue(result.getString("uri").endsWith(".dng"));
             assertTrue(result.getLong("raw") > 0);
+            assertEquals(result.getLong("raw"), result.getLong("copied"));
             assertEquals(20_000_000, result.getLong("exposure"), 2_000_000);
         }
     }

@@ -487,3 +487,7 @@ summary {
   line-height: 48px;
   cursor: pointer;
 }
+#sheet progress {
+  width: 100%;
+  accent-color: var(--fg);
+}

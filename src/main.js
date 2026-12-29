@@ -1,5 +1,6 @@
 import { motionLimit } from './exposure.js'
-import { native, download, share, clearExports } from './export.js'
+import { native, download, share, clearExports, openDestination } from './export.js'
+import { exportOriginals, extension, sessionName } from './archive.js'
 import { sky, delta, separation } from './sky.js'
 import { draw } from './chart.js'
 import { enable, align, reading, resetAlign } from './sensors.js'
@@ -508,7 +509,12 @@ function render() {
     if (stage === 8) {
       panel +=
         '<p>Night Arc does not stack. Save the originals and stack them in another app. Star candidates are unverified. Original files stay on this device.</p>'
-      foot = button('resume', 'Add more photos', 'primary') + button('home', 'Back to chart')
+      foot =
+        (session.rows.length ? button('all', 'Save all originals', 'primary') : '') +
+        '<div class="pair">' +
+        button('resume', 'Add more photos') +
+        button('home', 'Back to chart') +
+        '</div>'
     }
   }
   html('#panel', panel)
@@ -667,6 +673,7 @@ function wire() {
   on('#review', () => {
     if (!busy()) go(8)
   })
+  on('#all', saveAll)
   on('#home', () => go(0))
   on('#resume', () => go(location ? 3 : 0))
   on('#history', (e) => {
@@ -766,7 +773,7 @@ function progress() {
       session.pending
         ? 'Checking saved photos…'
         : count
-          ? 'Tap a number to see or save the original.'
+          ? 'Tap a number to see one original.'
           : 'No photos yet.',
     )
 }
@@ -786,17 +793,63 @@ async function inspect(id) {
   $('#sheet img').src = jobURL
   text('#detail', row.meta.source + ' · ' + describe(row) + settings(row.meta))
   on('#raw', async () => share(await rawUri(row.meta.raw.name), 'frame-' + id + '.dng'))
-  on('#save', () =>
-    download(
-      blob,
-      'frame-' +
-        id +
-        '.' +
-        ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic' }[
-          blob.type
-        ] || 'bin'),
-    ),
-  )
+  on('#save', () => download(blob, 'frame-' + id + '.' + extension(blob)))
+}
+async function saveAll() {
+  if (busy()) return
+  writing = true
+  const rows = [...session.rows]
+  const abort = new AbortController()
+  let saved = 0,
+    lock
+  try {
+    const destination = await openDestination(sessionName(rows), abort.signal)
+    if (!destination) return
+    sheet(
+      'Save all originals',
+      '<p id="saving" role="status"></p><progress max="' +
+        rows.length +
+        '" value="0" aria-label="Saved originals"></progress><p id="saveinfo">Keep this screen open. Closing this window stops the export.</p>' +
+        button('savestop', 'Stop'),
+    )
+    const cancel = () => abort.abort()
+    dialog.addEventListener('close', cancel, { once: true })
+    on('#savestop', () => dialog.close())
+    const progress = (n) => {
+      saved = n
+      text('#saving', n + ' of ' + rows.length + ' photos')
+      if (!abort.signal.aborted) $('#sheet progress').value = n
+    }
+    progress(0)
+    lock = await navigator.wakeLock?.request('screen').catch(() => null)
+    const bytes = await exportOriginals(rows, {
+      read: getFrame,
+      write: destination.write,
+      copyRaw: destination.copyRaw,
+      progress,
+      signal: abort.signal,
+    })
+    const where = await destination.finish()
+    dialog.removeEventListener('close', cancel)
+    text('#saving', rows.length + ' photos · ' + (bytes / 1e6).toFixed(1) + ' MB. ' + where)
+    text(
+      '#saveinfo',
+      'Lights, darks and flats have separate folders. In your stacking app, choose the files of each folder. Night Arc still keeps the originals.',
+    )
+    text('#savestop', 'Done')
+  } catch (err) {
+    const count =
+      saved + ' of ' + rows.length + ' photos were ready. The originals are still in Night Arc.'
+    if (dialog.open) dialog.close()
+    error(
+      abort.signal.aborted && err.name === 'AbortError'
+        ? 'Export stopped. ' + count
+        : 'Export failed. ' + err.message + ' ' + count,
+    )
+  } finally {
+    writing = false
+    lock?.release().catch(() => {})
+  }
 }
 async function run(files = null) {
   if (busy()) return
