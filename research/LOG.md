@@ -27,3 +27,6 @@ Decision by legendary-monk on 2026-12-29: Night Arc captures and the sister app 
 
 ## 7 · Interrupted capture
 Lab reloaded the page, killed the browser four times and reached a storage limit during simulated capture. Every original shown as saved kept its SHA-256 hash. Found and fixed a full-storage error without a reason. Synthetic data, desktop Chromium only, not repeated independently. Power loss, calls, suspension and eviction untested. See SURVIVAL.md. Next repeat on a real phone.
+
+## 8 · Capture limits
+Three desk researchers, two separate lab agents and a lead check. In simulation 4 to 10 s per photo gave the best faint-star signal for a braced 26 mm equivalent phone, repeated by three programs. Chromium source suggests that manual exposure and ISO on Android web always end in an error, not run on a phone. The prediction for 1/30 s frames failed in the suburb case without gaps. Synthetic data and code reading only, no phone and no real sky. See CAPTURE_ROUND_1.md. Next probe one real phone for exposure range, actual exposure, gaps and matched darks.
