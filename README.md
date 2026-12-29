@@ -1,16 +1,77 @@
-# Night Arc
+<p align="center">
+  <img src="docs/images/milky-way-la-palma.webp" alt="The Milky Way arches over a sea of clouds and dark ridges on La Palma" width="100%">
+</p>
+<p align="center">
+  <sub>
+    <a href="https://doi.org/10.5281/zenodo.7422867">Milky Way Arch over La Palma</a> by Amirreza Kamkar / IAU OAE,
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, resized. Not taken with Night Arc.
+  </sub>
+</p>
 
-Offline observing and capture experiment for Android and iPhone. Start with [HANDOFF](HANDOFF.md), [design reference](DESIGN.md) and [field protocol](bench/README.md). No field performance claims. Experimental features await independent field replication.
+<h1 align="center">Night Arc</h1>
 
-Node 22.12+ and Python 3.12 with NumPy 2.3.5. Run `npm ci` and `npm test` from this directory. For the cloud sandbox use `export npm_config_cache=/workspace/scratch/npm` before installing.
+<p align="center">
+  <strong>An offline field camera for the night sky, on the phone you already have.</strong><br>
+  Choose a target, brace the phone, take many short photos and watch them stack.
+</p>
 
-Run `npm run dev` for the local instrument. Browser camera, location and motion require localhost or HTTPS and permissions. Manual coordinates work without location access. The initial chart uses Greenwich as a clearly labeled reference. Open the upper-right menu to import JPEG, PNG or WebP files or return to a saved session. Captures and imports share one session. Download originals before clearing data.
+<p align="center">
+  <img src="https://img.shields.io/badge/status-experimental%20v0.1-f2a446" alt="Status: experimental v0.1">
+  <img src="https://img.shields.io/badge/platform-web%20%7C%20Android-272a2c" alt="Platforms: web and Android">
+  <img src="https://img.shields.io/badge/license-MIT-272a2c" alt="License: MIT">
+</p>
 
-`npm run build` includes benchmark and unit tests. `npm run check` also serves the production build and tests synthetic import and simulated camera flows with Playwright. Install Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH=/usr/bin/chromium` for this machine. Synthetic test files never ship in the app.
+> [!IMPORTANT]
+> Night Arc is an experiment. Its tests use synthetic images and a simulated camera. No session on a real phone under a real sky has been recorded yet, so the project makes no claims about image quality. The [acceptance ledger](bench/TARGETS.md) lists every target that is still untested.
 
-## Android debug build
+## A look inside
 
-Use JDK 21, Android SDK platform 35 and build tools 34.0.0 and 35.0.0. Set JAVA_HOME and ANDROID_HOME, then run from the repo root
+<p align="center">
+  <img src="docs/images/sky-chart.webp" alt="Sky chart with the Galactic Centre selected, its altitude and its azimuth" width="31%">
+  <img src="docs/images/targets.webp" alt="List of targets with their altitude above the horizon" width="31%">
+  <img src="docs/images/red-mode.webp" alt="The scouting step in dim red night mode" width="31%">
+</p>
+<p align="center"><sub>Sky chart, target list and red night mode</sub></p>
+
+## What it does
+
+- **Shows your sky offline.** The chart draws 5,044 stars, the planets, the Moon and selected deep sky objects for your site and time.
+- **Works without a tripod.** Rest the phone on a bag, a stone or a wall. The app reads the motion sensors and shows how much the phone shakes.
+- **Takes the photos for you.** Set a timer and a plan of 10, 20, 75 or 250 photos. If the sensors detect that the phone slipped, capture pauses.
+- **Stacks while you wait.** Each new photo is aligned and added to a live preview. You can exclude any photo and compare one photo with the stack.
+- **Keeps your originals.** Every photo is saved on the device before processing. There is no account and no automatic upload.
+- **Invents nothing.** The app uses no generative fill. The preview contains only light from your photos.
+
+## Nine steps from target to picture
+
+| | Step | What you do |
+| --- | --- | --- |
+| 1 | **Target** | Pick a star, planet or deep sky object |
+| 2 | **Scout** | Find its direction and height in the sky |
+| 3 | **Support** | Wedge the phone and compare the shake |
+| 4 | **Align** | Centre a known star to correct the heading |
+| 5 | **Focus** | Make a bright star as small as possible |
+| 6 | **Go / no-go** | Review the plan and start the timer |
+| 7 | **Capture** | Let go while the photos arrive |
+| 8 | **Calibrate** | Save dark and flat samples |
+| 9 | **Reveal** | Compare a single photo with the stack |
+
+## Try it
+
+You need Node 22.12 or later. The tests also need Python 3.12 with NumPy 2.3.5.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the address that Vite prints. The camera, location and motion sensors work only on `localhost` or over HTTPS, and the browser asks for permission first. You can also type coordinates by hand. Until you set a site, the chart uses Greenwich as a labeled reference.
+
+No clear sky tonight? Open the menu at the upper right and import JPEG, PNG or WebP photos. The same menu returns you to a saved session.
+
+## Build for Android
+
+Use JDK 21, Android SDK platform 35 and build tools 34.0.0 and 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME`, then run these commands from the repo root:
 
 ```sh
 npm run sync
@@ -19,10 +80,53 @@ cd android
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The Android JVM test compares the bundle with dist. Use an up-to-date Android System WebView with module workers, OffscreenCanvas and IndexedDB. Native hardware tests require a physical device. No store signing keys in the repo.
+The phone needs an up-to-date Android System WebView with module workers, OffscreenCanvas and IndexedDB. The Android JVM test compares the bundle with `dist`. Native hardware tests require a physical device. The repo contains no store signing keys.
 
-## Field use
+The iPhone project is on the branch `wip/ios-device-build` until it passes Xcode and handset tests. Use the build instructions on that branch.
 
-Session log exports are local JSON. Treat timing, orientations, original EXIF and location as private. Native export opens the platform share sheet only after the user asks. Browser storage can be evicted. No per-frame crash guarantee. See [field status](bench/TARGETS.md) and [known limits](HANDOFF.md).
+## Test
 
-The iPhone packaging work is on `wip/ios-device-build` pending Xcode and handset testing. Use that branch's build instructions.
+| Command | What it runs |
+| --- | --- |
+| `npm test` | Benchmark tests in Python and unit tests in Node |
+| `npm run build` | `npm test`, then the production build |
+| `npm run check` | `npm run build`, then the Playwright tests with synthetic imports and a simulated camera |
+
+Install the browser for Playwright with `npx playwright install chromium`, or set `CHROMIUM_PATH` to an existing Chromium, for example `CHROMIUM_PATH=/usr/bin/chromium`. In the cloud sandbox, run `export npm_config_cache=/workspace/scratch/npm` before you install packages. Synthetic test files never ship in the app.
+
+## Know the limits
+
+- The preview is at most 720 pixels on its longest side and corrects only shifts between photos, not rotation.
+- Dark and flat samples are saved but not applied yet.
+- A browser can delete its stored data, and a crash can lose a photo. **Download your originals before you clear a session.**
+- Session logs contain timing and phone orientation, and originals can contain location in their EXIF data. Treat both as private.
+- On Android, the share sheet opens only after you ask for an export.
+
+[HANDOFF.md](HANDOFF.md) has the full list of open problems.
+
+## Find your way around
+
+| Path | Contents |
+| --- | --- |
+| [`src/`](src) | The app: plain ES modules, built with Vite |
+| [`android/`](android) | The Android project, built with Capacitor |
+| [`bench/`](bench/README.md) | Field protocol, scoring tools and acceptance targets |
+| [`research/`](research/LOG.md) | Research log, including failed attempts |
+| [`test/`](test), [`e2e/`](e2e) | Unit tests and browser tests |
+| [`HANDOFF.md`](HANDOFF.md) | Current state, architecture and next steps |
+| [`DESIGN.md`](DESIGN.md) | Design reference from a sister project |
+
+## Contribute
+
+Read [HANDOFF.md](HANDOFF.md) first, because it names the next action. AI agents must also read [AGENTS.md](AGENTS.md). The most useful contribution now is a test on a real phone, following the [field protocol](bench/README.md). Keep photos, coordinates and device IDs out of Git.
+
+## License and credits
+
+The Night Arc code uses the [MIT License](LICENSE). Other material keeps its own terms:
+
+- **Header photo:** Amirreza Kamkar / IAU OAE, CC BY 4.0. See the [image credits](docs/images/CREDITS.md).
+- **Star data:** adapted from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn.
+- **Sky positions:** [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross.
+- **Native app shell:** [Capacitor](https://capacitorjs.com).
+
+The [full notices](public/credits.txt) ship with the app.
