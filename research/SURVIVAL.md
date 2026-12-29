@@ -23,7 +23,7 @@ When storage was full, the app showed "Stopped after 3 saved." without a reason,
 ## What can still be lost
 
 - The photo in progress. A photo that the camera delivered but that has no number yet can be lost.
-- All photos, if the system deletes the app's storage. The app does not ask for persistent storage. See issue #11.
+- All photos, if the system deletes the app's storage. The app asks for persistent storage before the first capture and shows "Storage not protected" when the system refuses. No test shows yet whether the Android WebView grants the request. See issue #11.
 
 ## Cases that need a real phone
 
@@ -35,6 +35,7 @@ A killed process does not test power loss, because the operating system still fi
 - [ ] Android or iOS ends the app in the background to free memory
 - [ ] The app is swiped away or force stopped during capture
 - [ ] Phone storage is really full, also when other apps fill it
+- [ ] The Go / no-go step shows or does not show "Storage not protected". No warning means that the system granted protection
 - [ ] The system deletes app storage when space is low
 - [ ] App update and system WebView update between capture and export
 - [ ] A long session with real full-size photos
