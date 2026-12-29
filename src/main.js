@@ -316,6 +316,11 @@ const coords = () =>
 const motion = () => button('motion', 'Enable motion')
 const guide = '<p id="guide"></p>'
 const shakeStat = ['Shake', '<span id="shake">—</span>']
+let exposed = false
+const unprotected = () =>
+  '<p class="warn" id="unprotected"' +
+  (exposed ? '' : ' hidden') +
+  '>Storage not protected. This device can delete saved photos when space runs low. Export your originals soon after capture.</p>'
 const warning = () =>
   target.alt < 0
     ? 'Below the horizon. Pick a higher target.'
@@ -425,13 +430,15 @@ function render() {
         ? 'Try 10 for a short bright-target test.'
         : 'Try 75 for a faint field if the support holds.') +
       ' Keep the screen open. Exposure depends on this camera.</p>' +
-      '<p class="warn" id="unprotected" hidden>Storage not protected. This device can delete saved photos when space runs low. Export your originals soon after capture.</p>'
+      unprotected()
     if (shutter())
       panel +=
         '<details><summary>Motion limit · experimental</summary><p>After the timer, shorten the shutter once using recent gyro speed. This assumes constant rotation. Actual blur can differ.</p><label>Allowed movement · arcseconds<input id="arcsec" type="number" min="0.01" step="any" placeholder="Off"></label><p id="estimate"></p></details>'
     foot = primary('launch', 'Launch with timer') + button('cancel', 'Return to chart')
     // Some browsers ask the user first, so do not hold up the launch.
+    // The answer can arrive after it, so keep it for the later stages.
     protectFrames().then((safe) => {
+      exposed = !safe
       const el = $('#unprotected')
       if (el) el.hidden = safe
     })
@@ -447,7 +454,8 @@ function render() {
       '<h1>' +
       (stage === 6 ? 'Collecting light' : stage === 7 ? 'Calibration' : 'Your photos') +
       '</h1>' +
-      '<p id="status"></p><div id="counts"></div><p id="last"></p><p class="warn" id="slip"></p><div id="history"></div>'
+      '<p id="status"></p><div id="counts"></div><p id="last"></p><p class="warn" id="slip"></p><div id="history"></div>' +
+      unprotected()
     if (stage === 6) {
       foot =
         '<div class="pair">' +
