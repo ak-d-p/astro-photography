@@ -26,3 +26,13 @@ The Android JVM test compares the bundle with dist. Use an up-to-date Android Sy
 Session log exports are local JSON. Treat timing, orientations, original EXIF and location as private. Native export opens the platform share sheet only after the user asks. Browser storage can be evicted. No per-frame crash guarantee. See [field status](bench/TARGETS.md) and [known limits](HANDOFF.md).
 
 The iPhone packaging work is on `wip/ios-device-build` pending Xcode and handset testing. Use that branch's build instructions.
+
+## iPhone validation branch
+
+Run `npm ci`, `npm run sync` and `python3 tools/check_ios.py` on macOS. Use Xcode 16+ with iOS 17+ to provide modern browser APIs. Resolve Swift packages, select an authorized signing team locally, build App and test on a physical phone. Static checks only ran in Linux. A suggested unsigned simulator build from the project root is
+
+```sh
+xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+To regenerate the native artwork from the header SVG on this branch run `node tools/icons.mjs` with Playwright Chromium installed. Never commit local signing, user state or device data.
