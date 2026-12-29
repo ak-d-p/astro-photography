@@ -47,22 +47,28 @@ def score(run):
     metric('complete', len(rows) == n and all(r.get('saved') is True for r in rows)
            if flags('saved') else None, bool)
     usable = None
-    if rows and flags('used','saved'):
+    if len(rows) == n and flags('used','saved'):
         usable = sum(r['saved'] and r['used'] for r in rows) / n
     metric('usable', usable, lambda v: v >= .85)
-    metric('reasons', all(r['used'] or bool(str(r.get('reason') or '').strip()) for r in rows)
-           if rows and flags('used') else None, bool)
+    metric('reasons', all(r['used'] or (isinstance(r.get('reason'), str) and r['reason'].strip() != '') for r in rows)
+           if len(rows) == n and flags('used') else None, bool)
     metric('live', all(r['updated'] and not r['blocked'] for r in rows)
            if len(rows) == n and flags('updated', 'blocked') else None, bool)
+    recall = {}
+    if len(rows) == n and flags('predicted_blur','blur'):
+        for label, category in [(True, 'blurred'), (False, 'sharp')]:
+            group = [r for r in rows if r['blur'] == label]
+            if group:
+                recall[category] = sum(r['predicted_blur'] == label for r in group) / len(group)
     metric('blur_accuracy', sum(r['predicted_blur'] == r['blur'] for r in rows) / n
-           if len(rows) == n and flags('predicted_blur','blur') else None, lambda v: v >= .9)
+           if len(recall) == 2 else None, lambda v: v >= .9)
     elapsed = run.get('elapsed_s')
     efficiency = None
-    if number(elapsed) and elapsed and rows and all(number(r.get('exposure_s')) for r in rows):
-        efficiency = sum(r['exposure_s'] for r in rows) / elapsed
-        if efficiency > 1:
+    if number(elapsed) and elapsed and len(rows) == n and all(number(r.get('exposure_s')) for r in rows):
+        efficiency = math.fsum(r['exposure_s'] for r in rows) / elapsed
+        if efficiency > 1 and not math.isclose(efficiency, 1, rel_tol=1e-12):
             raise ValueError('Integration exceeds elapsed time')
-    metric('efficiency', efficiency, lambda v: v >= .9)
+    metric('efficiency', efficiency, lambda v: v >= .9 or math.isclose(v, .9, rel_tol=1e-12))
     if n == 250:
         metric('endurance', len(rows) == n and run['one_charge_no_shutdown']
                if type(run.get('one_charge_no_shutdown')) is bool else None, bool)
@@ -72,15 +78,16 @@ def score(run):
             raise ValueError(name)
         metric(name, sum(trials)/len(trials) if len(trials) >= 10 else None, lambda v: v >= .9)
     noise = run.get('noise', [])
+    max_used = sum(r['used'] is True for r in rows) if flags('used') else len(rows)
     prev = 0
     gain = []
     for count, sigma in noise:
-        if (type(count) is not int or not prev < count <= len(rows)
+        if (type(count) is not int or not prev < count <= max_used
                 or (not prev and count != 1) or not number(sigma) or not sigma):
             raise ValueError('Expected increasing counts from one and positive noise')
         gain.append(dict(n=count, measured=noise[0][1]/sigma, ideal=math.sqrt(count)))
         prev = count
-    return dict(planned=n, metrics=results, gain=gain,
+    return dict(planned=n, recall=recall, metrics=results, gain=gain,
                 first_non_improving_sample=next((b['n'] for a,b in zip(gain,gain[1:])
                                                  if b['measured'] <= a['measured']), None))
 

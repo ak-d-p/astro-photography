@@ -6,3 +6,6 @@ Append per round: commit, hypothesis, source links, test IDs and protocol, autho
 
 ## 0 · Baseline
 No real sky captures, rival pairs or user trials. No approved findings. Synthetic tests exercise accounting only. Next collect one matched ten-frame field pair on each OS, then repeat independently before interpreting.
+
+## 1 · Instruments
+Lab developed paired photometry. Orchestrator independently checked equal synthetic images, five matched peaks and median ratio 1. Scout independently challenged session scoring. Fixed 90% floating-point boundary, non-text rejection reasons, incomplete runs, single-class blur and impossible noise prefix counts. Both class recalls now visible. A 90% aggregate with zero blur recall is a warning, never endorse a predictor from that alone. No real sky evidence. Next replicate with linear paired exports and a blind holdout.

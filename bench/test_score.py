@@ -39,3 +39,16 @@ class Bench(unittest.TestCase):
         run['frames'][1]['id'] = 1
         with self.assertRaises(ValueError):
             score(run)
+
+    def test_skeptic(self):
+        run = fixture(10)
+        for row in run['frames']:
+            row.update(exposure_s=.09, used=False, reason=True)
+        run['elapsed_s'] = 1
+        m = score(run)['metrics']
+        self.assertEqual(m['efficiency']['status'], 'pass')
+        self.assertEqual(m['blur_accuracy']['status'], 'not tested')
+        self.assertEqual(m['reasons']['status'], 'fail')
+        run['noise'] = [[1, 3]]
+        with self.assertRaises(ValueError):
+            score(run)
