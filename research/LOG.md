@@ -9,3 +9,6 @@ No real sky captures, rival pairs or user trials. No approved findings. Syntheti
 
 ## 1 · Instruments
 Lab developed paired photometry. Orchestrator independently checked equal synthetic images, five matched peaks and median ratio 1. Scout independently challenged session scoring. Fixed 90% floating-point boundary, non-text rejection reasons, incomplete runs, single-class blur and impossible noise prefix counts. Both class recalls now visible. A 90% aggregate with zero blur recall is a warning, never endorse a predictor from that alone. No real sky evidence. Next replicate with linear paired exports and a blind holdout.
+
+## 2 · Preview
+See STACK_REVIEW.md for independent synthetic failures and repeats. Rejected tested blank/noise fields after fixes, recovered 249/249 translations, only 2/10 frames at the low-contrast holdout level. Not an approved field algorithm. Calibration screening is experimental only. No dark subtraction or flat division on processed display pixels. Next obtain paired RAW lights, darks and flats before testing held-out calibration benefit.

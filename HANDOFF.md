@@ -12,3 +12,6 @@ src/sky.js rotates 5,044 J2000 stars and constellation lines into the local sky 
 
 ## Acquisition and stacking modules
 npm test passed (9 Python and 20 Node tests). Camera tests use mocks. src/camera.js reads track capabilities and verifies changes. ImageCapture where available, fresh JPEG video frame otherwise. Browser request metadata cannot prove integration time. Stack is an experimental translated, bilinear, linear-light sRGB preview with rejection and fixed patch display noise. Candidate peaks are not verified stars. Rotation, real blur, raw sensor calibration, timing, long exposure and completeness need device work. Next integrate in worker and field screens.
+
+## Preview checkpoint
+9 Python and 25 Node tests pass. Independent synthetic measurements and counterexamples in research/STACK_REVIEW.md. Session worker replays IndexedDB in order, computes up to 720 px previews and screens optional dark and flat samples without applying them. No real-photo verification. Next connect the navigator and camera UI.
