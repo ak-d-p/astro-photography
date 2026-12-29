@@ -34,7 +34,7 @@ const stages = [
   'Go / no-go',
   'Capture',
   'Calibrate',
-  'Reveal',
+  'Review',
 ]
 const dialog = $('dialog')
 const map = $('#map')
@@ -336,7 +336,7 @@ function render() {
     '#caption',
     map.hidden
       ? '<span>' +
-          (aiming() ? camera.source : 'Stack preview') +
+          (aiming() ? camera.source : 'Latest photo') +
           '</span><span id="drift">' +
           (aiming() ? 'Rear view' : '') +
           '</span>'
@@ -439,12 +439,10 @@ function render() {
   } else {
     panel =
       '<h1>' +
-      (stage === 6 ? 'Collecting light' : stage === 7 ? 'Calibration' : 'Single / Stack') +
+      (stage === 6 ? 'Collecting light' : stage === 7 ? 'Calibration' : 'Your photos') +
       '</h1>' +
       '<p id="status"></p><div id="counts"></div><p id="last"></p><p class="warn" id="slip"></p><div id="history"></div>'
     if (stage === 6) {
-      panel +=
-        '<canvas id="graph" width="480" height="70" hidden></canvas><small id="graphKey"></small>'
       foot =
         '<div class="pair">' +
         button('stop', 'Stop', 'primary') +
@@ -460,21 +458,16 @@ function render() {
         button('dark', 'Take dark') +
         button('flat', 'Take flat') +
         '</div>' +
-        primary('reveal', 'Reveal stack')
+        primary('review', 'Review photos')
     }
     if (stage === 8) {
       panel +=
-        '<label id="comparison">Slide to compare · first accepted on the left<input id="wipe" type="range" value="50"></label><p>Experimental preview · translation only. Candidates are unverified. Original files stay on this device.</p>'
-      foot =
-        button('export', native ? 'Export preview PNG' : 'Save preview PNG', 'primary') +
-        button('resume', 'Add more photos') +
-        button('home', 'Back to chart')
+        '<p>Night Arc does not stack. Save the originals and stack them in another app. Star candidates are unverified. Original files stay on this device.</p>'
+      foot = button('resume', 'Add more photos', 'primary') + button('home', 'Back to chart')
     }
   }
   html('#panel', panel)
   html('#foot', foot)
-  $('#single').hidden = stage !== 8
-  $('#single').style.clipPath = 'inset(0 50% 0 0)'
   if (stage === 4) controls()
   if (stage === 5) {
     $('#plan').value = plan
@@ -606,17 +599,9 @@ function wire() {
     text('#slip', 'Drift check off for this run.')
   })
   for (const kind of ['dark', 'flat']) on('#' + kind, () => calibrate(kind))
-  on('#reveal', () => {
+  on('#review', () => {
     if (!busy()) go(8)
   })
-  on(
-    '#wipe',
-    (e) => ($('#single').style.clipPath = 'inset(0 ' + (100 - e.target.value) + '% 0 0)'),
-    'input',
-  )
-  on('#export', async () =>
-    download(await new Promise((done) => $('#result').toBlob(done)), 'night-arc-preview.png'),
-  )
   on('#home', () => go(0))
   on('#resume', () => go(location ? 3 : 0))
   on('#history', (e) => {
@@ -626,17 +611,15 @@ function wire() {
 }
 
 let goal = 0
-function paint(selector, pixels, w, h) {
-  const canvas = $(selector)
-  canvas.width = w
-  canvas.height = h
-  canvas.getContext('2d').putImageData(new ImageData(pixels, w, h), 0, 0)
-}
-function update({ preview, single, w, h, clear, error: failure }) {
+function update({ preview, w, h, clear, error: failure }) {
+  const canvas = $('#result')
   if (failure) error(failure)
-  if (clear) for (const c of [$('#single'), $('#result')]) c.width = 0
-  if (single) paint('#single', single, w, h)
-  if (preview) paint('#result', preview, w, h)
+  if (clear) canvas.width = 0
+  if (preview) {
+    canvas.width = w
+    canvas.height = h
+    canvas.getContext('2d').putImageData(new ImageData(preview, w, h), 0, 0)
+  }
   if (stage >= 6) progress()
 }
 function describe(row) {
@@ -652,26 +635,17 @@ function describe(row) {
       '% spread · ' +
       (r.reason || 'Passed initial screen')
     )
-  if (!r.used) return 'Left out · ' + r.reason
-  return (
-    r.stars +
-    ' candidates · shift ' +
-    r.dx.toFixed(1) +
-    ', ' +
-    r.dy.toFixed(1) +
-    ' px' +
-    (r.noise == null ? '' : ' · sky spread ' + r.noise.toFixed(2) + ' / 255')
-  )
+  return r.usable ? r.stars + ' star candidates' : r.reason
 }
 function progress() {
-  const used = session.used
   const last = session.rows.findLast((r) => r.result)
-  const count = session.lights.length
+  const lights = session.lights
+  const count = lights.length
   html(
     '#counts',
     stats([
       ['Saved', stage === 6 ? count + '/' + goal : count],
-      ['Stacked', used.length],
+      ['Candidates', lights.findLast((r) => r.result)?.result.stars ?? '—'],
       ['Queued', session.pending],
     ]),
   )
@@ -690,7 +664,7 @@ function progress() {
       item.dataset.id = id
       strip.append(item)
     }
-    const rejected = r && !(r.used || r.usable)
+    const rejected = r && !r.usable
     const prefix = rejected ? '×' : meta.kind === 'light' ? '' : meta.kind[0].toUpperCase()
     if (item.textContent !== prefix + id) {
       item.className = rejected ? 'warn' : ''
@@ -700,40 +674,16 @@ function progress() {
   if (atEnd) strip.scrollLeft = strip.scrollWidth
   if (stage === 6) {
     $('#override').hidden = !slip
-    const graph = $('#graph')
-    const values = used.map((r) => r.result.noise)
-    graph.hidden = values.length < 2 || !values.every(Number.isFinite)
-    text('#graphKey', graph.hidden ? '' : 'Sky spread · solid measured / dashed 1/√N')
-    if (!graph.hidden) {
-      const c = graph.getContext('2d')
-      c.clearRect(0, 0, 480, 70)
-      c.strokeStyle = getComputedStyle(document.body).getPropertyValue('--fg')
-      const peak = Math.max(...values, 0.01)
-      for (const ideal of [true, false]) {
-        c.setLineDash(ideal ? [5, 5] : [])
-        c.beginPath()
-        values.forEach((v, i) =>
-          c.lineTo(
-            (480 * i) / (values.length - 1),
-            68 - (65 * (ideal ? values[0] / Math.sqrt(i + 1) : v)) / peak,
-          ),
-        )
-        c.stroke()
-      }
-    }
   }
-  if (stage === 8) {
-    $('#comparison').hidden = !used.length
-    $('#export').hidden = !used.length || !!session.pending
+  if (stage === 8)
     text(
       '#status',
       session.pending
-        ? 'Rebuilding from saved photos…'
-        : used.length
-          ? 'First accepted frame and current stack'
-          : 'No accepted frames. Tap a number to review the original.',
+        ? 'Checking saved photos…'
+        : count
+          ? 'Tap a number to see or save the original.'
+          : 'No photos yet.',
     )
-  }
 }
 async function inspect(id) {
   const row = session.rows.find((r) => r.id === id)
@@ -743,10 +693,7 @@ async function inspect(id) {
   sheet(
     'Frame ' + id,
     '<img alt="Saved original" style="width:100%;max-height:40vh;object-fit:contain"><p id="detail"></p>' +
-      button('save', native ? 'Export original' : 'Save original') +
-      (row.meta.kind === 'light'
-        ? button('exclude', row.meta.excluded ? 'Include again' : 'Leave out of stack')
-        : ''),
+      button('save', native ? 'Export original' : 'Save original'),
   )
   $('#sheet img').src = jobURL
   text('#detail', row.meta.source + ' · ' + describe(row))
@@ -761,11 +708,6 @@ async function inspect(id) {
         ] || 'bin'),
     ),
   )
-  on('#exclude', async () => {
-    dialog.close()
-    await session.toggle(row)
-    progress()
-  })
 }
 async function run(files = null) {
   if (busy()) return
@@ -864,7 +806,7 @@ on('#menu', () => {
       (busy()
         ? '<p>Stop capture before managing files.</p>'
         : (saved ? button('restore', 'Review saved session', 'primary') : '') +
-          button('import', 'Stack local photos') +
+          button('import', 'Import local photos') +
           (saved && !session.pending ? button('log', 'Export session log') : '') +
           '<input type="file" multiple accept="image/jpeg,image/png,image/webp" hidden>' +
           (saved ? button('clear', 'Delete local session', 'warn') : '') +
@@ -891,7 +833,7 @@ on('#menu', () => {
     'input[type=file]',
     (e) => {
       const files = [...e.target.files]
-      if (!files.length || (saved && !confirm('Add these images to the current stack?'))) return
+      if (!files.length || (saved && !confirm('Add these images to the saved session?'))) return
       dialog.close()
       camera.stop()
       return run(files)
@@ -899,7 +841,7 @@ on('#menu', () => {
     'change',
   )
   on('#clear', async () => {
-    if (!confirm('Permanently delete every local original and its stack?')) return
+    if (!confirm('Permanently delete every local original?')) return
     dialog.close()
     await clearExports()
     await session.clear()
