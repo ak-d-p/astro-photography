@@ -39,7 +39,7 @@
 - **Works without a tripod.** Rest the phone on a bag, a stone or a wall. The app reads the motion sensors and shows how much the phone shakes.
 - **Takes the photos for you.** Set a timer and a plan of 10, 20, 75 or 250 photos. If the sensors detect that the phone slipped, capture pauses.
 - **Checks while you wait.** The screen shows the latest photo and counts its star candidates. Only synthetic images have tested this count, so do not rely on it to judge a photo.
-- **Leaves stacking to a stacking app.** Night Arc captures. Save the originals, darks and flats, then stack them in another app.
+- **Leaves stacking to a stacking app.** Night Arc captures. One button saves all originals into `lights`, `darks` and `flats` folders for your stacking app.
 - **Keeps your originals.** Every photo is saved on the device before processing. There is no account and no automatic upload.
 - **Invents nothing.** The app uses no generative fill. The preview is your latest photo, only made smaller.
 
@@ -98,12 +98,12 @@ Install the browser for Playwright with `npx playwright install chromium`, or se
 ## Know the limits
 
 - The preview is at most 720 pixels on its longest side. Saved originals keep their full size.
-- Originals, darks and flats are saved one at a time. There is no button to save all of them yet.
+- **Save all originals** writes to `Documents/Night Arc` on Android, or to a folder you choose in Chrome and Edge. Other browsers download one ZIP file of up to 4 GB, which you unzip before stacking. The copies need as much free space as the session. Nobody has tested this on a real phone yet.
 - Star candidates are bright points. The app does not check them against a star catalogue.
 - Dark and flat samples are saved but not applied.
 - A browser can delete its stored data, and a crash can lose a photo. **Download your originals before you clear a session.**
 - Session logs contain timing and phone orientation, and originals can contain location in their EXIF data. Treat both as private.
-- On Android, the share sheet opens only after you ask for an export.
+- On Android, saving one original opens the share sheet. **Save all originals** does not. Its copies stay in Documents when you delete the session.
 
 [HANDOFF.md](HANDOFF.md) has the full list of open problems.
 
