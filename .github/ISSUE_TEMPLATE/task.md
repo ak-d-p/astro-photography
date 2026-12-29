@@ -25,4 +25,4 @@ about: One task or research question for a person, Codex or Claude
 
 ## Out of scope
 
-<!-- Do not include photos, coordinates, device IDs or secrets. This repo is public. -->
+<!-- Do not include photos, coordinates, device IDs, participant records or secrets. This repo is public. -->
