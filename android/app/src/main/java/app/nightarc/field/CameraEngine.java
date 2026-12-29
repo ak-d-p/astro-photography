@@ -428,7 +428,10 @@ final class CameraEngine {
                     request.set(CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE,
                         CameraMetadata.STATISTICS_LENS_SHADING_MAP_MODE_ON);
                 }
-                long exposure = exposureNs == null ? 1_000_000_000L : exposureNs;
+                // Automatic exposure can use the whole range, so allow for its longest time.
+                // Some phones report impossible maximums.
+                long exposure = exposureNs != null ? exposureNs : Math.min(60_000_000_000L,
+                    traits.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE).getUpper());
                 handler.postDelayed(expire, 20000 + 3 * exposure / 1_000_000);
                 session.capture(request.build(), photoCallback(shot), handler);
             });
