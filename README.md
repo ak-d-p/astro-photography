@@ -38,7 +38,7 @@
 - **Shows your sky offline.** The chart draws 5,044 stars, the planets, the Moon and selected deep sky objects for your site and time.
 - **Works without a tripod.** Rest the phone on a bag, a stone or a wall. The app reads the motion sensors and shows how much the phone shakes.
 - **Takes the photos for you.** Set a timer and a plan of 10, 20, 75 or 250 photos. If the sensors detect that the phone slipped, capture pauses.
-- **Checks while you wait.** The screen shows the latest photo and counts its star candidates, so you can notice cloud, blur or a covered lens.
+- **Checks while you wait.** The screen shows the latest photo and counts its star candidates. Only synthetic images have tested this count, so do not rely on it to judge a photo.
 - **Leaves stacking to a stacking app.** Night Arc captures. Save the originals, darks and flats, then stack them in another app.
 - **Keeps your originals.** Every photo is saved on the device before processing. There is no account and no automatic upload.
 - **Invents nothing.** The app uses no generative fill. The preview is your latest photo, only made smaller.

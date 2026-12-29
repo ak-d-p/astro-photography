@@ -8,8 +8,9 @@ function luminance(data, i) {
 }
 
 // Count compact bright points in an opaque sRGB photo. These are unverified
-// candidates, not catalogue stars. The count helps to spot cloud, blur or a
-// covered lens during capture. It never changes or rejects a photo.
+// candidates, not catalogue stars. Tested on synthetic images only. A low
+// count may mean cloud or blur, but no real phone test supports that yet.
+// The count never changes or rejects a photo.
 export function countStars(data, w, h) {
   if (![w, h].every(d => Number.isSafeInteger(d) && d > 0)
       || !(data instanceof Uint8ClampedArray) || data.length !== w * h * 4) {
