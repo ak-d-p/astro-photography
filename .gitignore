@@ -16,3 +16,6 @@ __pycache__/
 private/
 field-data/
 .DS_Store
+
+test-results/
+playwright-report/

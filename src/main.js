@@ -1,0 +1,868 @@
+import { sky, delta, separation } from './sky.js'
+import { draw } from './chart.js'
+import { enable, align, reading, resetAlign } from './sensors.js'
+import { Camera } from './camera.js'
+import { Session } from './session.js'
+import { getFrame } from './storage.js'
+
+const $ = (selector) => document.querySelector(selector)
+const html = (selector, markup) => {
+  $(selector).innerHTML = markup
+}
+const text = (selector, value) => {
+  const el = $(selector)
+  if (el) el.textContent = value
+}
+const deg = (n) => n.toFixed(1) + '°'
+const arrow = '<svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>'
+const button = (id, label, cls = '') =>
+  '<button id="' + id + '" class="' + cls + '">' + label + '</button>'
+const primary = (id, label) => button(id, label + ' ' + arrow, 'primary')
+const stats = (items) =>
+  '<dl class="stats">' +
+  items.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') +
+  '</dl>'
+const sleep = (t) => new Promise((resolve) => setTimeout(resolve, t))
+const stages = [
+  'Target',
+  'Scout',
+  'Support',
+  'Align',
+  'Focus',
+  'Go / no-go',
+  'Capture',
+  'Calibrate',
+  'Reveal',
+]
+const dialog = $('dialog')
+const map = $('#map')
+const video = $('video')
+const camera = new Camera(video)
+const session = new Session(update)
+let location = JSON.parse(localStorage.getItem('site') || 'null')
+let chart,
+  target,
+  hits = [],
+  stage = 0,
+  plan = 10,
+  delay = 5
+let running = false,
+  writing = false,
+  stop = false,
+  wake,
+  baseline = null,
+  origin = null,
+  slip = false
+let lastChart = 0,
+  lastDraw = 0,
+  jobURL,
+  requesting = false
+const aiming = () => stage === 3 || stage === 4 || stage === 5
+const busy = () => running || writing
+function error(message) {
+  $('#error').hidden = !message
+  text('#error', message?.message || message || '')
+}
+function on(selector, fn, event = 'click') {
+  const el = $(selector)
+  if (el)
+    el.addEventListener(event, async (e) => {
+      try {
+        await fn(e)
+      } catch (err) {
+        if (dialog.open) dialog.close()
+        error(err)
+      }
+    })
+}
+function sheet(title, markup) {
+  $('#sheet').onclick = null
+  text('h2', title)
+  html('#sheet', markup)
+  if (!dialog.open) dialog.showModal()
+  dialog.scrollTop = 0
+}
+on('#close', () => dialog.close())
+dialog.addEventListener('close', () => {
+  if (jobURL) URL.revokeObjectURL(jobURL)
+  jobURL = null
+})
+function night(red) {
+  document.body.classList.toggle('red', red)
+  $('#night').setAttribute('aria-pressed', String(red))
+  localStorage.setItem('red', String(red))
+}
+night(localStorage.getItem('red') === 'true')
+on('#night', () => night(!document.body.classList.contains('red')))
+
+function refresh(name = target?.name) {
+  chart = sky(location?.lat ?? 51.4779, location?.lon ?? 0, new Date())
+  target =
+    chart.targets.find((t) => t.name === name) ||
+    chart.targets.find((t) => t.alt > 20 && t.kind !== 'Star') ||
+    chart.targets[0]
+  lastChart = Date.now()
+  text(
+    '#site span',
+    location
+      ? Math.abs(location.lat).toFixed(2) +
+          '°' +
+          (location.lat < 0 ? 'S' : 'N') +
+          '  ' +
+          Math.abs(location.lon).toFixed(2) +
+          '°' +
+          (location.lon < 0 ? 'W' : 'E')
+      : 'Greenwich · reference',
+  )
+  lastDraw = 0
+}
+function locate(then) {
+  sheet(
+    'Observing site',
+    '<p>Use your position for the sky chart. Coordinates stay on this device.</p>' +
+      button('gps', 'Use device location', 'primary') +
+      '<form class="group"><label>Latitude · north positive<input name="lat" required type="number" step="any" min="-90" max="90" value="' +
+      (location?.lat ?? '') +
+      '"></label>' +
+      '<label>Longitude · east positive<input name="lon" required type="number" step="any" min="-180" max="180" value="' +
+      (location?.lon ?? '') +
+      '"></label><button>Set coordinates</button></form><p id="geoerror" class="warn"></p>',
+  )
+  function save(lat, lon) {
+    location = { lat, lon }
+    localStorage.setItem('site', JSON.stringify(location))
+    resetAlign()
+    refresh()
+    dialog.close()
+    if (then) then()
+    else render()
+  }
+  on(
+    'form',
+    (e) => {
+      e.preventDefault()
+      const f = new FormData(e.target)
+      save(+f.get('lat'), +f.get('lon'))
+    },
+    'submit',
+  )
+  on('#gps', () => {
+    if (!navigator.geolocation)
+      return text('#geoerror', 'Enter coordinates manually on this device.')
+    text('#geoerror', 'Locating…')
+    const marker = $('#gps')
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        if (dialog.open && $('#gps') === marker) save(p.coords.latitude, p.coords.longitude)
+      },
+      () => text('#geoerror', 'No position. Check location access or enter coordinates.'),
+      { timeout: 12000 },
+    )
+  })
+}
+on('#site', () => {
+  if (!busy() && stage <= 3) locate(() => choose(target))
+  else error('Return to scouting to change the observing site.')
+})
+function choose(t) {
+  target = t
+  plan = t.kind === 'Star' || t.kind === 'Planet' || t.name === 'Moon' ? 10 : 75
+  lastDraw = 0
+  render()
+}
+function targets(starsOnly = false) {
+  const options = chart.targets.filter((t) => !starsOnly || (t.kind === 'Star' && t.alt >= 0))
+  sheet(
+    starsOnly ? 'Alignment star' : 'Choose a target',
+    options
+      .map(
+        (t, i) =>
+          '<button data-index="' +
+          i +
+          '" class="item ' +
+          (t === target ? 'chosen' : '') +
+          '"><span>' +
+          (t === target ? '▸ ' : '') +
+          t.name +
+          '</span><span>' +
+          t.kind +
+          ' · ' +
+          (t.alt >= 0 ? deg(t.alt) : 'Below horizon') +
+          '</span></button>',
+      )
+      .join(''),
+  )
+  $('#sheet').onclick = (e) => {
+    const b = e.target.closest('[data-index]')
+    if (!b) return
+    dialog.close()
+    const t = options[b.dataset.index]
+    if (starsOnly) {
+      sheet(
+        'Centre ' + t.name,
+        '<p>Aim the rear crosshair at ' +
+          t.name +
+          ' at ' +
+          deg(t.az) +
+          ' azimuth and ' +
+          deg(t.alt) +
+          ' altitude. Confirm only when centred.</p>' +
+          primary('center', 'Set alignment'),
+      )
+      on('#center', () => {
+        align(t)
+        dialog.close()
+        render()
+      })
+    } else choose(t)
+  }
+}
+on('#map', (e) => {
+  if (stage > 1) return
+  const dist = (h) => Math.hypot(h.x - e.offsetX, h.y - e.offsetY)
+  const h = [...hits].sort((a, b) => dist(a) - dist(b))[0]
+  if (h && dist(h) < 22) choose(h.t)
+})
+
+function instrument() {
+  const { rms, aim, aligned, relative } = reading()
+  text('time', new Date().toISOString().slice(11, 19) + ' UTC')
+  if (Date.now() - lastChart > 15000) refresh()
+  if (!map.hidden && performance.now() - lastDraw > (aim ? 200 : 1000)) {
+    hits = draw(map, chart, target, aim)
+    lastDraw = performance.now()
+  }
+  text('#alt', deg(target.alt))
+  text('#az', deg(target.az))
+  text('#shake', rms == null ? '—' : rms.toFixed(2) + '°/s')
+  text(
+    '#guide',
+    aim
+      ? deg(separation(aim, target)) +
+          ' away · ' +
+          (delta(target.az - aim.az) >= 0 ? 'Right ' : 'Left ') +
+          deg(Math.abs(delta(target.az - aim.az))) +
+          ' · ' +
+          (target.alt > aim.alt ? 'Up ' : 'Down ') +
+          deg(Math.abs(target.alt - aim.alt))
+      : relative
+        ? 'Relative heading. Align on a star.'
+        : 'No heading. Enable motion or use the chart.',
+  )
+  text(
+    '#support',
+    rms == null
+      ? 'No recent gyro samples.'
+      : baseline == null
+        ? 'Watch the two-second RMS speed. Lower is steadier.'
+        : 'First reading ' +
+          baseline.toFixed(2) +
+          '°/s · ' +
+          (rms < baseline ? 'Motion decreased.' : 'Try a firmer rest.'),
+  )
+  text('#alignment', aligned ? 'Star offset set' : 'Uncalibrated')
+  if (stage === 6 && origin && aim) {
+    const offset = separation(origin, aim)
+    text('#drift', deg(offset) + ' from launch')
+    if (running && offset > 2) {
+      slip = true
+      $('#override').hidden = false
+      text(
+        '#slip',
+        'Check framing · turn ' +
+          (delta(origin.az - aim.az) > 0 ? 'right ' : 'left ') +
+          deg(Math.abs(delta(origin.az - aim.az))) +
+          ', ' +
+          (origin.alt > aim.alt ? 'up ' : 'down ') +
+          deg(Math.abs(origin.alt - aim.alt)),
+      )
+    } else if (offset < 1 && slip) {
+      slip = false
+      $('#override').hidden = true
+      text('#slip', 'Back within 1° by sensor estimate.')
+    }
+  }
+}
+function redraw() {
+  if (chart && !map.hidden) hits = draw(map, chart, target, reading().aim)
+}
+new ResizeObserver(redraw).observe(map)
+setInterval(instrument, 250)
+const coords = () =>
+  stats([
+    ['Altitude', '<span id="alt">' + deg(target.alt) + '</span>'],
+    ['Azimuth', '<span id="az">' + deg(target.az) + '</span>'],
+    ['Direction', ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(target.az / 45) % 8]],
+  ])
+const motion = () => button('motion', 'Enable motion')
+const guide = '<p id="guide"></p>'
+const shakeStat = ['Shake', '<span id="shake">—</span>']
+const warning = () =>
+  target.alt < 0
+    ? 'Below the horizon. Pick a higher target.'
+    : chart.daylight > 0
+      ? 'Daylight · never aim at the Sun.'
+      : chart.daylight > -18
+        ? 'Twilight · faint targets may be washed out.'
+        : 'Sun below −18° · check clouds and local light.'
+function render() {
+  document.body.classList.toggle('capturing', stage === 6 && running)
+  $('#picture').hidden = ![6, 7, 8].includes(stage)
+  video.hidden = !aiming() && !(stage === 6 && camera.track)
+  // Keep the video decoding for fresh-frame capture behind the preview.
+  video.style.opacity = stage === 6 ? '0' : '1'
+  $('#cross').hidden = !aiming() || !camera.track
+  map.hidden = !(stage < 3 || (aiming() && !camera.track))
+  html(
+    '#caption',
+    map.hidden
+      ? '<span>' +
+          (aiming() ? camera.source : 'Stack preview') +
+          '</span><span id="drift">' +
+          (aiming() ? 'Rear view' : '') +
+          '</span>'
+      : '<span>Sky chart</span><span>' + (location ? 'Local horizon' : 'Set your site') + '</span>',
+  )
+  html(
+    '#steps',
+    (stage > 0 && stage < 6 ? button('back', '‹ Back') : '') +
+      '<span>0' +
+      (stage + 1) +
+      ' / 09 &nbsp; ' +
+      stages[stage] +
+      '</span><span class="track">' +
+      stages.map((_, i) => '<i class="' + (i <= stage ? 'on' : '') + '"></i>').join('') +
+      '</span>',
+  )
+  let panel = '',
+    foot = ''
+  if (stage === 0 || stage === 1) {
+    panel =
+      button(
+        'target',
+        target.name + '<svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>',
+        'target',
+      ) +
+      '<span class="tag">' +
+      target.kind +
+      '</span>' +
+      coords() +
+      '<p>' +
+      (!location ? 'Set your observing site to see the sky above you.' : warning()) +
+      '</p>'
+    if (stage === 1)
+      panel +=
+        guide +
+        '<p>Face the bearing, then raise the lens to the altitude. East is left on the overhead chart.</p>'
+    foot =
+      primary(
+        'next',
+        !location ? 'Set observing site' : stage === 0 ? 'Scout the sky' : 'Build a support',
+      ) + (stage === 1 ? motion() : button('choose', 'Browse targets', 'plain'))
+  } else if (stage === 2) {
+    panel =
+      '<h1>Steady the phone</h1><p>Wedge the phone against a bag on a solid surface. Keep the lens clear. Let go, then compare the shake.</p>' +
+      stats([shakeStat, ['Window', '2 s']]) +
+      '<p id="support"></p><p>Handheld? Try a bright target. Faint stars may smear.</p>'
+    foot =
+      primary('next', 'Align on a star') +
+      '<div class="pair">' +
+      motion() +
+      button('baseline', 'Mark reading') +
+      '</div>'
+  } else if (stage === 3) {
+    panel =
+      '<h1>Find ' +
+      target.name +
+      '</h1>' +
+      coords() +
+      guide +
+      '<p id="alignment"></p><p>Centre a known star to correct the heading. Sensor guidance can drift.</p>'
+    foot = primary('next', 'Check focus') + button('star', 'Choose alignment star') + motion()
+  } else if (stage === 4) {
+    panel =
+      '<h1>Check focus</h1><p>Make a bright star as small as possible. Check the edges too.</p><div class="group" id="controls"></div>'
+    foot = primary('next', 'Review launch') + button('auto', 'Reset camera')
+  } else if (stage === 5) {
+    const options = (values) => values.map((n) => '<option>' + n + '</option>').join('')
+    panel =
+      '<h1>' +
+      target.name +
+      '</h1>' +
+      stats([shakeStat, ['Saved', session.lights.length], ['Free', '<span id="space">—</span>']]) +
+      guide +
+      '<p>' +
+      warning() +
+      ' ' +
+      (reading().aligned ? 'Star offset set.' : 'Pointing uncalibrated.') +
+      '</p>' +
+      '<div class="pair"><label>Photos to add<select id="plan">' +
+      options([10, 20, 75, 250]) +
+      '</select></label><label>Timer · seconds<select id="delay">' +
+      options([3, 5, 10, 20]) +
+      '</select></label></div>' +
+      '<p>' +
+      (target.kind === 'Star' || target.kind === 'Planet' || target.name === 'Moon'
+        ? 'Try 10 for a short bright-target test.'
+        : 'Try 75 for a faint field if the support holds.') +
+      ' Keep the screen open. Exposure depends on this camera.</p>'
+    foot = primary('launch', 'Launch with timer') + button('cancel', 'Return to chart')
+    navigator.storage
+      ?.estimate?.()
+      .then(({ quota, usage }) => {
+        if (Number.isFinite(quota - usage))
+          text('#space', ((quota - usage) / 1e9).toFixed(1) + ' GB')
+      })
+      .catch(() => {})
+  } else {
+    panel =
+      '<h1>' +
+      (stage === 6 ? 'Collecting light' : stage === 7 ? 'Calibration' : 'Single / Stack') +
+      '</h1>' +
+      '<p id="status"></p><div id="counts"></div><p id="last"></p><p class="warn" id="slip"></p><div id="history"></div>'
+    if (stage === 6) {
+      panel +=
+        '<canvas id="graph" width="480" height="70" hidden></canvas><small id="graphKey"></small>'
+      foot =
+        '<div class="pair">' +
+        button('stop', 'Stop', 'primary') +
+        button('more', 'Add 10') +
+        '</div>' +
+        button('override', 'Resume despite drift')
+    }
+    if (stage === 7) {
+      panel +=
+        '<p>Cover the lens for a dark. For a flat, fill the view with evenly lit white material. These checks save samples only. No corrections applied.</p>'
+      foot =
+        '<div class="pair">' +
+        button('dark', 'Take dark') +
+        button('flat', 'Take flat') +
+        '</div>' +
+        primary('reveal', 'Reveal stack')
+    }
+    if (stage === 8) {
+      panel +=
+        '<label id="comparison">Slide to compare · first accepted on the left<input id="wipe" type="range" value="50"></label><p>Experimental preview · translation only. Candidates are unverified. Original files stay on this device.</p>'
+      foot =
+        button('export', 'Save preview PNG', 'primary') +
+        button('resume', 'Add more photos') +
+        button('home', 'Back to chart')
+    }
+  }
+  html('#panel', panel)
+  html('#foot', foot)
+  $('#single').hidden = stage !== 8
+  $('#single').style.clipPath = 'inset(0 50% 0 0)'
+  if (stage === 4) controls()
+  if (stage === 5) {
+    $('#plan').value = plan
+    $('#delay').value = delay
+    on('#plan', (e) => (plan = +e.target.value), 'change')
+    on('#delay', (e) => (delay = +e.target.value), 'change')
+  }
+  if (aiming() && !camera.track)
+    html(
+      '#foot',
+      button('open', 'Open rear camera', 'primary') +
+        button('cancel', 'Back to chart') +
+        (stage === 3 ? motion() : ''),
+    )
+  wire()
+  if (stage >= 6) progress()
+  instrument()
+  redraw()
+}
+
+function controls() {
+  const controls = camera.controls
+  html(
+    '#controls',
+    controls
+      .map(
+        (c) =>
+          '<label>' +
+          c.label +
+          ' · ' +
+          c.value +
+          ' ' +
+          c.unit +
+          '<input id="' +
+          c.key +
+          '" type="range" min="' +
+          c.min +
+          '" max="' +
+          c.max +
+          '" step="' +
+          c.step +
+          '" value="' +
+          c.value +
+          '"></label>',
+      )
+      .join('') || '<p>This camera exposes automatic controls only.</p>',
+  )
+  for (const c of controls)
+    on(
+      '#' + c.key,
+      async (e) => {
+        try {
+          await camera.set(c.key, +e.target.value)
+          error('')
+        } finally {
+          render()
+        }
+      },
+      'change',
+    )
+}
+function go(n) {
+  error('')
+  stage = n
+  if (n < 3 || n === 8) camera.stop()
+  render()
+}
+async function open() {
+  if (requesting) return
+  requesting = true
+  try {
+    error('')
+    await camera.start()
+    if (!aiming()) camera.stop()
+    else render()
+  } finally {
+    requesting = false
+  }
+}
+function wire() {
+  on('#back', () => go(stage - 1))
+  on('#choose', () => targets())
+  on('#target', () => targets())
+  on('#next', () => {
+    if (!location)
+      return locate(() => {
+        choose(target)
+        go(0)
+      })
+    go(stage + 1)
+  })
+  on('#motion', async () => {
+    await enable()
+    error('')
+    text('#motion', 'Motion requested')
+  })
+  on('#baseline', () => {
+    baseline = reading().rms
+    if (baseline == null) throw Error('Enable motion and wait for samples.')
+    error('')
+  })
+  on('#open', open)
+  on('#star', () => targets(true))
+  on('#auto', async () => {
+    await camera.auto()
+    render()
+  })
+  on('#cancel', () => go(0))
+  on('#launch', () => {
+    if (
+      session.rows.length &&
+      !confirm('Append to the saved session? Use the same field and framing.')
+    )
+      return
+    return run()
+  })
+  on('#more', () => {
+    goal += 10
+    progress()
+  })
+  on('#stop', () => {
+    stop = true
+    text('#stop', 'Stopping…')
+  })
+  on('#override', () => {
+    slip = false
+    origin = null
+    text('#slip', 'Drift check off for this run.')
+  })
+  for (const kind of ['dark', 'flat']) on('#' + kind, () => calibrate(kind))
+  on('#reveal', () => {
+    if (!busy()) go(8)
+  })
+  on(
+    '#wipe',
+    (e) => ($('#single').style.clipPath = 'inset(0 ' + (100 - e.target.value) + '% 0 0)'),
+    'input',
+  )
+  on('#export', () => $('#result').toBlob((blob) => download(blob, 'night-arc-preview.png')))
+  on('#home', () => go(0))
+  on('#resume', () => go(location ? 3 : 0))
+  on('#history', (e) => {
+    const b = e.target.closest('button')
+    if (b) inspect(+b.dataset.id)
+  })
+}
+
+let goal = 0
+function paint(selector, pixels, w, h) {
+  const canvas = $(selector)
+  canvas.width = w
+  canvas.height = h
+  canvas.getContext('2d').putImageData(new ImageData(pixels, w, h), 0, 0)
+}
+function update({ preview, single, w, h, clear, error: failure }) {
+  if (failure) error(failure)
+  if (clear) for (const c of [$('#single'), $('#result')]) c.width = 0
+  if (single) paint('#single', single, w, h)
+  if (preview) paint('#result', preview, w, h)
+  if (stage >= 6) progress()
+}
+function describe(row) {
+  const r = row?.result
+  if (!r) return 'Processing saved photo…'
+  if (row.meta.kind !== 'light' && Number.isFinite(r.mean))
+    return (
+      row.meta.kind +
+      ' · ' +
+      r.mean.toFixed(1) +
+      '% mean · ' +
+      r.spread.toFixed(1) +
+      '% spread · ' +
+      (r.reason || 'Passed initial screen')
+    )
+  if (!r.used) return 'Left out · ' + r.reason
+  return (
+    r.stars +
+    ' candidates · shift ' +
+    r.dx.toFixed(1) +
+    ', ' +
+    r.dy.toFixed(1) +
+    ' px' +
+    (r.noise == null ? '' : ' · sky spread ' + r.noise.toFixed(2) + ' / 255')
+  )
+}
+function progress() {
+  const used = session.used
+  const last = session.rows.findLast((r) => r.result)
+  const count = session.lights.length
+  html(
+    '#counts',
+    stats([
+      ['Saved', stage === 6 ? count + '/' + goal : count],
+      ['Stacked', used.length],
+      ['Queued', session.pending],
+    ]),
+  )
+  text(
+    '#last',
+    last ? '#' + last.id + ' · ' + describe(last) : session.pending ? 'Reading originals…' : '',
+  )
+  const strip = $('#history')
+  const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 5
+  const markup = session.rows
+    .map(
+      ({ id, meta, result: r }) =>
+        '<button data-id="' +
+        id +
+        '" class="' +
+        (r && !(r.used || r.usable) ? 'warn' : '') +
+        '">' +
+        (r && !(r.used || r.usable)
+          ? '×'
+          : meta.kind === 'light'
+            ? ''
+            : meta.kind[0].toUpperCase()) +
+        id +
+        '</button>',
+    )
+    .join('')
+  if (strip.innerHTML !== markup) strip.innerHTML = markup
+  if (atEnd) strip.scrollLeft = strip.scrollWidth
+  if (stage === 6) {
+    $('#override').hidden = !slip
+    const graph = $('#graph')
+    const values = used.map((r) => r.result.noise)
+    graph.hidden = values.length < 2 || !values.every(Number.isFinite)
+    text('#graphKey', graph.hidden ? '' : 'Sky spread · solid measured / dashed 1/√N')
+    if (!graph.hidden) {
+      const c = graph.getContext('2d')
+      c.clearRect(0, 0, 480, 70)
+      c.strokeStyle = getComputedStyle(document.body).getPropertyValue('--fg')
+      const peak = Math.max(...values, 0.01)
+      for (const ideal of [true, false]) {
+        c.setLineDash(ideal ? [5, 5] : [])
+        c.beginPath()
+        values.forEach((v, i) =>
+          c.lineTo(
+            (480 * i) / (values.length - 1),
+            68 - (65 * (ideal ? values[0] / Math.sqrt(i + 1) : v)) / peak,
+          ),
+        )
+        c.stroke()
+      }
+    }
+  }
+  if (stage === 8) {
+    $('#comparison').hidden = !used.length
+    $('#export').hidden = !used.length || !!session.pending
+    text(
+      '#status',
+      session.pending
+        ? 'Rebuilding from saved photos…'
+        : used.length
+          ? 'First accepted frame and current stack'
+          : 'No accepted frames. Tap a number to review the original.',
+    )
+  }
+}
+function download(blob, name) {
+  const a = document.createElement('a')
+  a.download = name
+  a.href = URL.createObjectURL(blob)
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+}
+async function inspect(id) {
+  const row = session.rows.find((r) => r.id === id)
+  if (!row) return
+  const { blob } = await getFrame(id)
+  jobURL = URL.createObjectURL(blob)
+  sheet(
+    'Frame ' + id,
+    '<img alt="Saved original" style="width:100%;max-height:40vh;object-fit:contain"><p id="detail"></p>' +
+      button('save', 'Save original') +
+      (row.meta.kind === 'light'
+        ? button('exclude', row.meta.excluded ? 'Include again' : 'Leave out of stack')
+        : ''),
+  )
+  $('#sheet img').src = jobURL
+  text('#detail', row.meta.source + ' · ' + describe(row))
+  on('#save', () => download(blob, 'frame-' + id + '.' + (blob.type.split('/')[1] || 'bin')))
+  on('#exclude', async () => {
+    dialog.close()
+    await session.toggle(row)
+    progress()
+  })
+}
+async function run(files = null) {
+  if (busy()) return
+  running = true
+  stop = false
+  slip = false
+  origin = null
+  goal = session.lights.length + (files ? files.length : plan)
+  go(6)
+  try {
+    try {
+      wake = await navigator.wakeLock?.request('screen')
+    } catch {
+      error('Screen lock unavailable. Keep this screen awake.')
+    }
+    if (!files) {
+      const end = performance.now() + delay * 1000
+      while (!stop && performance.now() < end) {
+        text('#status', 'Hands off · ' + Math.ceil((end - performance.now()) / 1000) + ' s')
+        await sleep(100)
+      }
+      origin = reading().aim
+    } else $('#more').hidden = true
+    let i = 0
+    while (!stop && session.lights.length < goal) {
+      if (slip) {
+        text('#status', 'Paused · return to launch framing')
+        $('#override').hidden = false
+        await sleep(200)
+        continue
+      }
+      $('#override').hidden = true
+      text('#status', files ? 'Saving local files' : 'Capturing · ' + camera.source)
+      const meta = files
+        ? { kind: 'light' }
+        : { kind: 'light', target: target.name, requestedAt: Date.now(), motion: reading() }
+      const blob = files ? files[i++] : await camera.photo()
+      await session.append(blob, {
+        ...meta,
+        source: files ? 'Imported' : camera.source,
+        receivedAt: Date.now(),
+      })
+    }
+  } catch (err) {
+    running = false
+    go(session.rows.length ? 8 : files ? 0 : 5)
+    error('Stopped after ' + session.lights.length + ' saved. ' + err.message)
+    return
+  } finally {
+    running = false
+    wake?.release().catch(() => {})
+  }
+  go(files ? 8 : session.lights.length ? 7 : 5)
+}
+async function calibrate(kind) {
+  if (busy()) return
+  writing = true
+  video.hidden = false
+  text('#status', 'Taking ' + kind + '…')
+  try {
+    const blob = await camera.photo()
+    await session.append(blob, { kind, source: camera.source, receivedAt: Date.now() })
+    text('#status', 'Saved ' + kind + ' sample')
+  } finally {
+    writing = false
+    video.hidden = true
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && running) stop = true
+})
+on('#menu', () => {
+  const saved = session.rows.length
+  sheet(
+    'Session',
+    '<p>' +
+      saved +
+      ' local files · one session on this device. Export originals before clearing storage.</p>' +
+      (busy()
+        ? '<p>Stop capture before managing files.</p>'
+        : (saved ? button('restore', 'Review saved session', 'primary') : '') +
+          button('import', 'Stack local photos') +
+          '<input type="file" multiple accept="image/jpeg,image/png,image/webp" hidden>' +
+          (saved ? button('clear', 'Delete local session', 'warn') : '') +
+          (location ? button('forget', 'Forget observing site') : '')) +
+      '<p>Night Arc · experimental<br>Sky chart from XHIP and Astronomy Engine. No uploads. Device and sky performance untested.</p><a class="link" href="./credits.txt" target="_blank">Data and licences</a>',
+  )
+  on('#restore', () => {
+    dialog.close()
+    go(8)
+  })
+  on('#import', () => $('input[type=file]').click())
+  on(
+    'input[type=file]',
+    (e) => {
+      const files = [...e.target.files]
+      if (!files.length || (saved && !confirm('Add these images to the current stack?'))) return
+      dialog.close()
+      camera.stop()
+      return run(files)
+    },
+    'change',
+  )
+  on('#clear', async () => {
+    if (!confirm('Permanently delete every local original and its stack?')) return
+    dialog.close()
+    await session.clear()
+    go(0)
+  })
+  on('#forget', () => {
+    dialog.close()
+    location = null
+    localStorage.removeItem('site')
+    resetAlign()
+    refresh()
+    go(0)
+  })
+})
+refresh()
+choose(target)
+session
+  .restore()
+  .then(() => {
+    if (session.rows.length && stage === 0) error('Saved session available in the menu.')
+  })
+  .catch(error)

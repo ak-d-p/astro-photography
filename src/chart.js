@@ -1,0 +1,132 @@
+const rad = Math.PI / 180
+export function draw(canvas, sky, target, aim) {
+  const { width: w, height: h } = canvas.getBoundingClientRect()
+  const scale = Math.min(window.devicePixelRatio || 1, 3)
+  canvas.width = w * scale
+  canvas.height = h * scale
+  const c = canvas.getContext('2d')
+  const R = Math.min(w, h) / 2 - 24
+  if (R < 20) return []
+  c.scale(scale, scale)
+  c.translate(w / 2, h / 2)
+  const point = ({ az, alt }) => [
+    -R * (1 - alt / 90) * Math.sin(az * rad),
+    -R * (1 - alt / 90) * Math.cos(az * rad),
+  ]
+  function ring(x, y, r, color, solid = false) {
+    c.beginPath()
+    c.arc(x, y, r, 0, 2 * Math.PI)
+    if (solid) {
+      c.fillStyle = color
+      c.fill()
+    } else {
+      c.strokeStyle = color
+      c.stroke()
+    }
+  }
+  function line(x, y, X, Y, color) {
+    c.strokeStyle = color
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(X, Y)
+    c.stroke()
+  }
+  function text(t, x, y, color, align = 'center', font = '11px monospace') {
+    c.font = font
+    c.textBaseline = 'middle'
+    c.textAlign = align
+    c.strokeStyle = '#060708'
+    c.lineWidth = 3
+    c.strokeText(t, x, y)
+    c.lineWidth = 1
+    c.fillStyle = color
+    c.fillText(t, x, y)
+  }
+  ring(0, 0, R, '#0b0d10', true)
+  c.setLineDash([2, 4])
+  for (const r of [1 / 3, 2 / 3]) ring(0, 0, R * r, '#393d41')
+  c.setLineDash([])
+  for (let i = 0; i < 360; i += 2) {
+    const a = i * rad,
+      s = Math.sin(a),
+      t = Math.cos(a)
+    if (i % 30 === 0) line(0, 0, R * s, R * t, '#1b1f23')
+    const k = i % 10 === 0 ? 6 : 2
+    line(R * s, R * t, (R + k) * s, (R + k) * t, k === 6 ? '#777b7e' : '#44474a')
+  }
+  ring(0, 0, R, '#4d5257')
+  ;['N', 'E', 'S', 'W'].forEach((d, i) =>
+    text(
+      d,
+      -Math.sin((i * Math.PI) / 2) * (R + 16),
+      -Math.cos((i * Math.PI) / 2) * (R + 16),
+      '#dedede',
+    ),
+  )
+  for (const path of sky.lines) {
+    for (let i = 1; i < path.length; i++) {
+      if (path[i].alt > 0 && path[i - 1].alt > 0)
+        line(...point(path[i - 1]), ...point(path[i]), '#383c40')
+    }
+  }
+  for (const s of sky.stars) {
+    const [x, y] = point(s)
+    const size = Math.max(0.45, 1.9 - 0.28 * s.mag)
+    ring(x, y, size, s.mag < 3 ? '#f8f8f8' : s.mag < 4.5 ? '#c4c8ca' : '#898c90', true)
+  }
+  const hits = [],
+    labels = []
+  const visible = sky.targets.filter((s) => s.alt >= 0)
+  for (const t of visible) {
+    const [x, y] = point(t)
+    hits.push({ x: x + w / 2, y: y + h / 2, t })
+    if (t.kind !== 'Star')
+      ring(x, y, t.name === 'Moon' ? 5 : 2.5, '#ddd', t.kind === 'Planet' || t.name === 'Moon')
+  }
+  function label(t, chosen) {
+    const [x, y] = point(t)
+    const left = x > 0,
+      sign = left ? -1 : 1
+    const X = x + sign * (chosen ? 30 : 8),
+      Y = y + (chosen ? (y > 0 ? -22 : 22) : 0)
+    const len = t.name.length * (chosen ? 7.8 : 6.5)
+    const mid = X + (sign * len) / 2
+    if (
+      !chosen &&
+      (Math.hypot(Math.abs(mid) + len / 2, Y) > R - 8 ||
+        labels.some(([a, b, l]) => Math.abs(a - mid) < (len + l) / 2 + 12 && Math.abs(b - Y) < 26))
+    )
+      return
+    labels.push([mid, Y, len])
+    if (chosen) {
+      ring(x, y, 12, '#fff')
+      for (const v of [-1, 1]) {
+        line(x + v * 9, y, x + v * 17, y, 'white')
+        line(x, y + v * 9, x, y + v * 17, 'white')
+      }
+      line(x + sign * 9, y + Math.sign(Y - y) * 9, X - sign * 5, Y, '#eee')
+    }
+    text(
+      t.name,
+      X,
+      Y,
+      chosen ? 'white' : '#a8adb2',
+      left ? 'right' : 'left',
+      chosen ? 'bold 13px system-ui' : '11px system-ui',
+    )
+  }
+  if (target.alt >= 0) label(target, true)
+  for (const t of visible.sort((a, b) => (a.mag ?? 0) - (b.mag ?? 0))) {
+    if (t !== target && labels.length < (R < 190 ? 5 : 10)) label(t, false)
+  }
+  if (aim && aim.alt >= 0) {
+    const [x, y] = point(aim)
+    ring(x, y, 6, 'white')
+    ring(x, y, 2, 'white', true)
+    if (target.alt >= 0) {
+      c.setLineDash([4, 4])
+      line(x, y, ...point(target), 'white')
+    }
+  }
+  return hits
+}

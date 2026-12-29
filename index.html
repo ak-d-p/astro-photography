@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#060708" />
+    <title>Night Arc · Field camera</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="red-light" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".22 .54 .08 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+      </filter>
+    </svg>
+    <header>
+      <div class="brand">
+        <svg width="37" height="34" viewBox="0 0 40 36" aria-hidden="true">
+          <path
+            d="M3 28a17 17 0 0 1 34 0M0 28h40M8 28 24 12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          />
+          <path
+            d="m27 2 1.5 5.5L34 9l-5.5 1.5L27 16l-1.5-5.5L20 9l5.5-1.5Z"
+            fill="currentColor"
+            stroke="var(--bg)"
+            stroke-width="1.5"
+          />
+        </svg>
+        NIGHT ARC
+      </div>
+      <div class="actions">
+        <button id="night" aria-pressed="false" aria-label="Red night mode">
+          <svg viewBox="0 0 24 24"><path d="M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z" /></svg
+          ><span>Red mode</span>
+        </button>
+        <button id="menu" aria-label="Session menu">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 8h18M3 16h18" />
+            <circle cx="9" cy="8" r="2.5" />
+            <circle cx="15" cy="16" r="2.5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section id="visual">
+        <div id="topline">
+          <button id="site">
+            <svg viewBox="0 0 24 24">
+              <path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.6" /></svg
+            ><span></span></button
+          ><time></time>
+        </div>
+        <div id="display">
+          <canvas
+            id="map"
+            aria-label="Sky above the selected location, north up and east left"
+          ></canvas>
+          <video muted playsinline autoplay hidden></video><i id="cross" hidden></i>
+          <div id="picture" hidden><canvas id="result"></canvas><canvas id="single"></canvas></div>
+        </div>
+        <div id="caption"></div>
+      </section>
+      <section id="rail">
+        <div id="steps"></div>
+        <div id="panel"></div>
+        <p id="error" role="alert" hidden></p>
+        <div id="foot"></div>
+      </section>
+    </main>
+    <dialog>
+      <div id="bar">
+        <h2></h2>
+        <button id="close" aria-label="Close">×</button>
+      </div>
+      <div id="sheet"></div>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

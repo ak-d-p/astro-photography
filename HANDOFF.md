@@ -15,3 +15,6 @@ npm test passed (9 Python and 20 Node tests). Camera tests use mocks. src/camera
 
 ## Preview checkpoint
 9 Python and 25 Node tests pass. Independent synthetic measurements and counterexamples in research/STACK_REVIEW.md. Session worker replays IndexedDB in order, computes up to 720 px previews and screens optional dark and flat samples without applying them. No real-photo verification. Next connect the navigator and camera UI.
+
+## Mission UI checkpoint
+CHROMIUM_PATH=/usr/bin/chromium npm run check passed, 9 Python + 25 Node + 2 browser. Browser verified 10 hands-off simulated frames, two sample saves, synthetic import, exclusion, reload/rebuild, download and deletion. The nine stages include motion permission, a relative two-second gyro reading, optional star offset, device-dependent camera controls, a timer, user-selected lengths, pause for estimated drift, add/stop, candidate and noise review, calibration screening and a wipe comparison. Camera stream can be processed video. Storage may be evicted. Browser helpers require secure context. Only controlled synthetic fixtures so far. Next package for device testing.

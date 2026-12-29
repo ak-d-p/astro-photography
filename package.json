@@ -7,7 +7,8 @@
     "test": "python3 -m unittest discover -s bench && node --test",
     "dev": "vite --host 0.0.0.0",
     "build": "npm test && vite build",
-    "sync": "npm run build && cap sync"
+    "sync": "npm run build && cap sync",
+    "check": "npm run build && playwright test"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",
@@ -19,6 +20,7 @@
     "@capacitor/cli": "7.6.11",
     "@playwright/test": "1.66.1",
     "fake-indexeddb": "6.2.9",
+    "prettier": "3.10.3",
     "vite": "7.3.8"
   }
 }
