@@ -9,3 +9,6 @@ See README for toolchain. Capacitor 7, Vite and plain ES modules to share an off
 
 ## Sky checkpoint
 src/sky.js rotates 5,044 J2000 stars and constellation lines into the local sky and computes topocentric planet positions offline. Data attribution in public/credits.txt. No proper motion, terrain or atmospheric refraction correction. Rear camera normal and angular distances are mathematical estimates. Two geometry tests pass including equinox and Polaris. No sensor precision claim. Next wire chart and mission UI.
+
+## Acquisition and stacking modules
+npm test passed (9 Python and 20 Node tests). Camera tests use mocks. src/camera.js reads track capabilities and verifies changes. ImageCapture where available, fresh JPEG video frame otherwise. Browser request metadata cannot prove integration time. Stack is an experimental translated, bilinear, linear-light sRGB preview with rejection and fixed patch display noise. Candidate peaks are not verified stars. Rotation, real blur, raw sensor calibration, timing, long exposure and completeness need device work. Next integrate in worker and field screens.
