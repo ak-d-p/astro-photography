@@ -4,7 +4,7 @@ Read this and DESIGN.md before changing code. The design file describes a sister
 
 ## State and next steps
 
-Experimental v0.1. Shared app and Android on main. The iPhone project is staged separately for Xcode validation on branch **wip/ios-device-build**. No usage meter available. At each working step, test, update this file and open a pull request. Do not push to main. Open issues hold the tasks and claims. Preserve unfinished work on named branches. See AGENTS.md.
+Experimental v0.1. Shared app and Android on main. The iPhone project is staged separately for Xcode validation on branch **wip/ios-device-build**. No usage meter available. Start with the [shared rules](AGENTS.md) on the latest main and check open issues, pull requests, new comments and reviews. Claim the issue before working. Use one branch and one pull request per task. At each working step, test and update this file in that pull request. Do not push to main. Record unfinished work and its branch in the issue.
 
 1. **First hardware test** — build from main using README.md. Install the debug APK on a physical Android phone with a current WebView. In airplane mode, manually enter a site, tap a bright target, allow motion and the rear camera, inspect control capabilities and save ten timer frames on a bag. Inspect each original, export the session log, restart and verify all ten files. Record anonymous results and failures in research/LOG.md. Verify the camera picks a real rear still rather than falling back to video. On Android, start with the native camera steps below. Test on hardware before changing defaults.
    - Open the menu and tap **Test camera limits**. Export the report. It compares requested and actual exposure, and lists the camera's limits.
@@ -15,7 +15,7 @@ Experimental v0.1. Shared app and Android on main. The iPhone project is staged 
    - Export one RAW file and open it in a RAW editor or Astro pipe. Check orientation, colour and star focus.
    - Take one photo, close the app while the next photo is in progress, and reopen it. Check that each saved photo is listed once.
    - If the native camera fails, choose **Use the basic camera** in the menu and report the error text.
-2. On macOS check out wip/ios-device-build, merge current main, run npm ci and npm run sync, then python3 tools/check_ios.py. Open ios/App/App.xcodeproj. Resolve SPM, choose signing locally and build the App scheme for an iPhone with iOS 17+. Repeat step 1. Merge into main only after validation. Linux sync and structural checks cannot establish Xcode success.
+2. For iOS validation, claim the issue and start a task branch from current main. Bring over the staged changes from `wip/ios-device-build` (`a3667ad`). That branch predates the shared rules. Resolve the HANDOFF.md and README.md conflicts, keeping the current workflow and the iOS setup steps. On macOS run npm ci and npm run sync, then python3 tools/check_ios.py. Open ios/App/App.xcodeproj. Resolve SPM, choose signing locally and build the App scheme for an iPhone with iOS 17+. Repeat step 1 and record the results in the pull request before requesting a merge. Linux sync and structural checks cannot establish Xcode success.
 3. Collect matched, consented pairs under the protocol, then independent repetitions and skeptical review. Test real slips, interruption recovery, dark/flat validation, thermal behavior and beginner outcomes at every plan length. No production claims until evidence is repeated. Keep private data and signing material outside the repo.
 
 ## Licensing
