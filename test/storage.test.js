@@ -30,6 +30,8 @@ test('failed metadata serialization rolls back the original too', async () => {
   await assert.rejects(saveFrame(1, photo, { bad: () => {} }), { name: 'DataCloneError' })
   assert.deepEqual(await listFrames(), [])
   assert.equal(await getFrame(1), undefined)
+  // Saving the same ID again fails if the rollback left an original behind.
+  await saveFrame(1, photo)
 })
 
 test('clear removes both stores', async () => {
