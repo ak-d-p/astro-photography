@@ -21,3 +21,6 @@ Headless Chromium with generated local fixtures passed import, removal, rebuild 
 
 ## 5 · Motion controls
 Optional angular limit divides the user's tolerance by the recent angular speed and snaps down to a supported manual shutter. Only tested arithmetic and invalid inputs. Constant future speed is an unproven assumption. No automatic trigger or claim of blur accuracy. Mocked heading change paused capture and returning resumed it. Next compare actual exposure metadata and independently labeled star shapes on held-out runs.
+
+## 6 · Interrupted capture
+Lab reloaded the page, killed the browser four times and reached a storage limit during simulated capture. Every original shown as saved kept its SHA-256 hash. Found and fixed a full-storage error without a reason. Synthetic data, desktop Chromium only, not repeated independently. Power loss, calls, suspension and eviction untested. See SURVIVAL.md. Next repeat on a real phone.
