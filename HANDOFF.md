@@ -10,6 +10,10 @@ Experimental v0.1. Shared app and Android on main. The iPhone project is staged 
 2. On macOS check out wip/ios-device-build, merge current main, run npm ci and npm run sync, then python3 tools/check_ios.py. Open ios/App/App.xcodeproj. Resolve SPM, choose signing locally and build the App scheme for an iPhone with iOS 17+. Repeat step 1. Merge into main only after validation. Linux sync and structural checks cannot establish Xcode success.
 3. Collect matched, consented pairs under the protocol, then independent repetitions and skeptical review. Test real slips, interruption recovery, dark/flat validation, thermal behavior and beginner outcomes at every plan length. No production claims until evidence is repeated. Keep private data and signing material outside the repo.
 
+## Licensing
+
+Code is MIT, see LICENSE. Third-party notices live in public/credits.txt, which ships in the app. Update that file when a shipped dependency or data source changes. The sister app astro-pipe is GPL-3.0-or-later, so do not copy its code here.
+
 ## Verification
 
 Commands and dependencies in README.md. In this workspace, if still present, source /workspace/scratch/env.sh for Android tools and use CHROMIUM_PATH=/usr/bin/chromium npm run check. npm run build includes the benchmark tests. Rebuild after every source change and sync before native builds. No phone, attached camera, Xcode or simulator available during implementation.
