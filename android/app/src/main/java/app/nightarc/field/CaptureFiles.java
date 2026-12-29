@@ -12,8 +12,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * RAW originals in app-private storage. Each photo has a .dng (when the camera has RAW), a .json
- * with the capture settings, and a .jpg until the web app confirms that it saved the JPEG.
+ * Originals in app-private storage. Each photo has a .dng (when the camera has RAW), a .json with
+ * the capture settings, and a .jpg. The web app also stores the JPEG. The copy here lets a session
+ * come back after a crash, or after the system deleted the web storage.
  * The .jpg gets its final name last. If it exists, the other files of that photo are complete.
  */
 final class CaptureFiles {
@@ -68,8 +69,8 @@ final class CaptureFiles {
         }
     }
 
-    /** Photos that native code saved but the web app has not confirmed, oldest first. */
-    List<String> pending() {
+    /** All complete photos, oldest first. */
+    List<String> photos() {
         List<String> names = new ArrayList<>();
         for (File file : list()) {
             String name = file.getName();
@@ -77,12 +78,6 @@ final class CaptureFiles {
         }
         Collections.sort(names);
         return names;
-    }
-
-    /** The web app has the JPEG in its own storage. Keep the RAW file and its settings. */
-    void commit(String name) throws IOException {
-        File file = jpeg(name);
-        if (file.exists() && !file.delete()) throw new IOException("Cannot remove the temporary JPEG.");
     }
 
     void remove(String name) {
@@ -94,7 +89,7 @@ final class CaptureFiles {
     }
 
     void clear() throws IOException {
-        for (String name : pending()) jpeg(name).delete();
+        for (String name : photos()) jpeg(name).delete();
         for (File file : list()) {
             if (!file.delete() && file.exists()) throw new IOException("Cannot delete all RAW photos. Try again.");
         }

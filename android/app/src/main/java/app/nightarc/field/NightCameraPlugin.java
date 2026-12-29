@@ -146,11 +146,11 @@ public class NightCameraPlugin extends Plugin {
         });
     }
 
-    /** Photos that a crash or reload left without an entry in the web app's storage. */
+    /** All saved photos, so that the web app can restore any that its own storage lost. */
     @PluginMethod
-    public void pending(PluginCall call) {
+    public void photos(PluginCall call) {
         JSArray photos = new JSArray();
-        for (String name : files.pending()) {
+        for (String name : files.photos()) {
             JSONObject details;
             try {
                 details = new JSONObject(read(files.details(name)));
@@ -162,11 +162,6 @@ public class NightCameraPlugin extends Plugin {
         JSObject out = new JSObject();
         out.put("photos", photos);
         call.resolve(out);
-    }
-
-    @PluginMethod
-    public void commit(PluginCall call) {
-        change(call, () -> files.commit(call.getString("name")));
     }
 
     @PluginMethod

@@ -118,7 +118,7 @@ public class NightCameraTest {
                 checkDng(files.raw(photo.name), info.getLong("rawBytes"));
                 assertEquals(files.raw(photo.name).length(), photo.rawBytes);
             }
-            assertEquals(2, files.pending().size());
+            assertEquals(2, files.photos().size());
 
             Wait<Void> auto = new Wait<>();
             engine.configure(null, null, null, auto);
@@ -165,10 +165,10 @@ public class NightCameraTest {
                 + "const photo = await p.capture({ note: { kind: 'light' } });"
                 + "const r = await fetch(c.convertFileSrc(photo.jpeg));"
                 + "const size = (await r.arrayBuffer()).byteLength;"
-                + "const before = (await p.pending()).photos.length;"
+                + "const before = (await p.photos()).photos.length;"
                 + "const { uri } = await p.locate({ name: photo.name });"
-                + "await p.commit({ name: photo.name });"
-                + "const after = (await p.pending()).photos.length;"
+                + "await p.remove({ name: photo.name });"
+                + "const after = (await p.photos()).photos.length;"
                 + "await p.clear(); await p.stop();"
                 + "return { ok: size === photo.jpegBytes && size > 0, before, after, uri,"
                 + " raw: photo.rawBytes, exposure: photo.details.actual.exposureNs };"

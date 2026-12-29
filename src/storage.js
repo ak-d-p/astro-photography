@@ -15,9 +15,15 @@ function openSession() {
       request.result.createObjectStore(images)
       request.result.createObjectStore(records, { keyPath: 'id' })
     }
-    request.onerror = () => reject(request.error)
+    request.onerror = () => reject(explain(request.error))
     request.onsuccess = () => resolve(request.result)
   })
+}
+
+// Browsers report full storage with an empty message. Tell the photographer what to do.
+function explain(error) {
+  if (error?.name !== 'QuotaExceededError') return error
+  return new Error('Storage is full. Export your originals, then free some space.', { cause: error })
 }
 
 function begin(db, stores, mode) {
@@ -42,7 +48,7 @@ async function transact(stores, mode, queue) {
         failure = error
         tx.abort()
       }
-      tx.onabort = () => reject(failure ?? tx.error ?? new Error('Frame transaction aborted.'))
+      tx.onabort = () => reject(failure ?? explain(tx.error) ?? new Error('Frame transaction aborted.'))
       tx.oncomplete = () => resolve(result?.())
       try {
         // Queue synchronously. Awaiting a separate task here could commit a partial write.
@@ -107,6 +113,17 @@ export async function listFrames() {
     const entries = tx.objectStore(records).getAll()
     return () => entries.result // Primary keys are already in ascending numeric order.
   })
+}
+
+// Without this grant the system can delete every original when space runs low.
+// Returns false when the grant is refused, unsupported or unknown.
+export async function protectFrames() {
+  try {
+    const storage = navigator.storage
+    return (await storage.persisted()) || (await storage.persist())
+  } catch {
+    return false
+  }
 }
 
 // Call only after explicit confirmation and once capture and processing have drained.

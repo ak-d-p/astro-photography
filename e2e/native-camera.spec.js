@@ -10,8 +10,8 @@ async function phone(page, chosen = '0') {
       'stop',
       'configure',
       'capture',
-      'pending',
-      'commit',
+      'photos',
+
       'remove',
       'clear',
       'locate',
@@ -61,11 +61,7 @@ async function phone(page, chosen = '0') {
         disk.set([...disk.get(), photo])
         return photo
       },
-      pending: () => ({ photos: disk.get() }),
-      commit: ({ name }) => {
-        if (window.keepPending) throw new Error('Simulated crash')
-        disk.set(disk.get().filter((p) => p.name !== name))
-      },
+      photos: () => ({ photos: disk.get() }),
       clear: () => disk.set([]),
       locate: ({ name }) => ({ uri: 'file:///' + name + '.dng' }),
       readdir: () => ({ files: [] }),
@@ -122,20 +118,30 @@ test('native mission records real settings, links RAW and clears it', async ({ p
     .poll(() => page.evaluate(() => window.calls.find(([m]) => m === 'share')?.[1].files[0]))
     .toMatch(/^file:.*\.dng$/)
   await page.click('#close')
-  expect(await page.evaluate(() => localStorage.getItem('disk'))).toBe('[]')
   await page.click('#menu')
   await page.click('#clear')
   await expect(page.locator('#target')).toBeVisible()
   expect(await page.evaluate(() => window.calls.some(([m]) => m === 'clear'))).toBe(true)
+  expect(await page.evaluate(() => localStorage.getItem('disk'))).toBe('[]')
 })
 
-test('a photo saved natively before a crash comes back once', async ({ page }) => {
+test('photos come back once after a crash or after web storage was deleted', async ({ page }) => {
   await phone(page)
   await page.evaluate(async () => {
     // One photo finished natively, then the app died before the web app stored it.
     await window.Capacitor.nativePromise('NightCamera', 'capture', { note: { kind: 'light' } })
   })
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
+    if (i === 2) {
+      await page.evaluate(
+        () =>
+          new Promise((resolve, reject) => {
+            const request = indexedDB.deleteDatabase('night-arc-session')
+            request.onsuccess = resolve
+            request.onerror = request.onblocked = reject
+          }),
+      )
+    }
     await page.reload()
     await expect(page.locator('#error')).toContainText('Saved session')
     await page.click('#menu')

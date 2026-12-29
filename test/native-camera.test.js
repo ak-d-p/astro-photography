@@ -8,7 +8,7 @@ import {
 function device(t, info = {}) {
   const jpeg = new Uint8Array([255, 216, 1, 2])
   const native = {
-    log: [], listeners: {}, applied: {}, photos: [],
+    log: [], listeners: {}, applied: {}, taken: [],
     async addListener(name, fn) { this.listeners[name] = fn },
     async start() {
       this.log.push('start')
@@ -25,16 +25,15 @@ function device(t, info = {}) {
     async capture({ note }) {
       const error = this.fail?.shift()
       if (error) throw error
-      const name = 'p' + (this.photos.length + 1)
+      const name = 'p' + (this.taken.length + 1)
       const photo = {
         name, jpeg: 'file:///' + name, jpegBytes: jpeg.length, rawBytes: 24e6,
         details: { note, actual: { exposureNs: 5e8, iso: this.applied.iso ?? null } }
       }
-      this.photos.push(photo)
+      this.taken.push(photo)
       return photo
     },
-    async pending() { return { photos: this.photos } },
-    async commit({ name }) { this.log.push('commit ' + name) },
+    async photos() { return { photos: this.taken } },
     async remove({ name }) { this.log.push('remove ' + name) },
     async capabilities() { return { chosen: '0' } }
   }
@@ -59,9 +58,6 @@ test('photo returns the JPEG, the measured settings and the RAW link', async t =
   assert.deepEqual(camera.details, {
     nativeName: 'p1', actual: { exposureNs: 5e8, iso: null }, raw: { name: 'p1', bytes: 24e6 }
   })
-  assert.ok(!native.log.includes('commit p1')) // Only after the web app stored the photo.
-  await camera.saved()
-  assert.ok(native.log.includes('commit p1'))
   camera.stop()
   assert.equal(image.src, undefined)
   await assert.rejects(camera.photo(), /interrupted/)
@@ -97,7 +93,7 @@ test('one dropped frame is retried, a second one or another error stops', async 
   await assert.rejects(camera.photo(), /dropped/)
   native.fail = [Object.assign(new Error('Storage is full.'), { code: 'STORAGE_FULL' })]
   await assert.rejects(camera.photo(), /full/)
-  assert.equal(native.photos.length, 1)
+  assert.equal(native.taken.length, 1)
 })
 
 test('a truncated JPEG is refused and a lost camera reports once', async t => {
@@ -137,10 +133,8 @@ test('recovery adds only photos that are missing and never twice', async t => {
   assert.equal(added[0].kind, 'dark')
   assert.equal(added[0].raw.name, 'p2')
   assert.ok(added[0].recovered)
-  assert.deepEqual(native.log.slice(-2), ['commit p1', 'commit p2'])
   const failing = recoverPhotos([], async () => { throw new Error('full') }, native)
   await assert.rejects(failing, /full/)
-  assert.equal(native.log.filter(l => l.startsWith('commit')).length, 2)
 })
 
 test('camera test compares request and result, deletes its photos and restores settings', async t => {

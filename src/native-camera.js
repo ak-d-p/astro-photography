@@ -52,7 +52,7 @@ async function readJpeg({ jpeg, jpegBytes }) {
   const response = await fetch(Capacitor.convertFileSrc(jpeg))
   const data = response.ok ? await response.arrayBuffer() : null
   if (!data?.byteLength || data.byteLength !== jpegBytes) {
-    throw new Error('Cannot read the saved photo. It returns after a restart.')
+    throw new Error('Cannot read the saved photo. Restart the app to restore it.')
   }
   return new Blob([data], { type: 'image/jpeg' })
 }
@@ -71,6 +71,8 @@ export class NativeCamera {
     this.changed = changed
     this.native = native
     this.track = null
+    // The system does not delete these files when space runs low, unlike web storage.
+    this.keepsFiles = true
   }
 
   async start() {
@@ -131,11 +133,6 @@ export class NativeCamera {
     const blob = await readJpeg(photo)
     this.details = describe(photo)
     return blob
-  }
-
-  // Call after the web app stored the JPEG. The native copy is then no longer needed.
-  saved(details = this.details) {
-    return this.native.commit({ name: details.nativeName })
   }
 
   get controls() {
@@ -268,24 +265,22 @@ export async function testCamera(camera, progress = () => {}) {
   return rows
 }
 
-/** Saves photos that native code finished but the web app did not store before a crash. */
+/** Adds photos that native storage has but the web storage lost in a crash or a cleanup. */
 export async function recoverPhotos(rows, append, native = plugin) {
   if (native === plugin && !available()) return 0
   const known = new Set(rows.map((r) => r.meta.nativeName))
   let count = 0
-  for (const photo of (await native.pending()).photos) {
-    if (!known.has(photo.name)) {
-      const { note = {} } = photo.details
-      await append(await readJpeg(photo), {
-        kind: 'light',
-        ...note,
-        source: photo.rawBytes ? 'RAW + JPEG' : 'Still photo · native',
-        recovered: true,
-        ...describe(photo),
-      })
-      count++
-    }
-    await native.commit({ name: photo.name })
+  for (const photo of (await native.photos()).photos) {
+    if (known.has(photo.name)) continue
+    const { note = {} } = photo.details
+    await append(await readJpeg(photo), {
+      kind: 'light',
+      ...note,
+      source: photo.rawBytes ? 'RAW + JPEG' : 'Still photo · native',
+      recovered: true,
+      ...describe(photo),
+    })
+    count++
   }
   return count
 }

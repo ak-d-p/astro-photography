@@ -560,6 +560,8 @@ final class CameraEngine {
         // Nanoseconds since boot do not always fit a JavaScript number.
         Long time = r.get(CaptureResult.SENSOR_TIMESTAMP);
         put(actual, "sensorTimestampNs", time == null ? null : time.toString());
+        put(actual, "timestampSource", traits.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE));
+        put(actual, "focusCalibration", traits.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION));
         if (Build.VERSION.SDK_INT >= 24) {
             put(actual, "jpegGainPercent", r.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST));
         }
