@@ -1,5 +1,7 @@
 # Independent stack review
 
+> **Historical.** Stacking was removed from Night Arc on 2026-12-29 (issue #10), so `src/stack.js` is no longer on main. To repeat these commands, check out commit `05b7ce7`.
+
 Lab researcher acting as skeptic. Experimental RGB preview only. Run from the project root using Node 24.
 
 ```sh

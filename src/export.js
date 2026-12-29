@@ -15,7 +15,6 @@ export async function clearExports() {
 }
 
 export async function download(blob, name) {
-  if (!blob) throw Error('Could not encode the preview. Retry after processing finishes.')
   if (native) {
     const data = await new Promise((resolve, reject) => {
       const file = new FileReader()

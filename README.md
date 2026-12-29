@@ -12,7 +12,7 @@
 
 <p align="center">
   <strong>An offline field camera for the night sky, on the phone you already have.</strong><br>
-  Choose a target, brace the phone, take many short photos and watch them stack.
+  Choose a target, brace the phone, take many short photos and keep every original.
 </p>
 
 <p align="center">
@@ -38,9 +38,10 @@
 - **Shows your sky offline.** The chart draws 5,044 stars, the planets, the Moon and selected deep sky objects for your site and time.
 - **Works without a tripod.** Rest the phone on a bag, a stone or a wall. The app reads the motion sensors and shows how much the phone shakes.
 - **Takes the photos for you.** Set a timer and a plan of 10, 20, 75 or 250 photos. If the sensors detect that the phone slipped, capture pauses.
-- **Stacks while you wait.** Each new photo is aligned and added to a live preview. You can exclude any photo and compare one photo with the stack.
+- **Checks while you wait.** The screen shows the latest photo and counts its star candidates, so you can notice cloud, blur or a covered lens.
+- **Leaves stacking to a stacking app.** Night Arc captures. Save the originals, darks and flats, then stack them in another app.
 - **Keeps your originals.** Every photo is saved on the device before processing. There is no account and no automatic upload.
-- **Invents nothing.** The app uses no generative fill. The preview contains only light from your photos.
+- **Invents nothing.** The app uses no generative fill. The preview is your latest photo, only made smaller.
 
 ## Nine steps from target to picture
 
@@ -54,7 +55,7 @@
 | 6 | **Go / no-go** | Review the plan and start the timer |
 | 7 | **Capture** | Let go while the photos arrive |
 | 8 | **Calibrate** | Save dark and flat samples |
-| 9 | **Reveal** | Compare a single photo with the stack |
+| 9 | **Review** | Look at each photo and save the originals |
 
 ## Try it
 
@@ -96,8 +97,10 @@ Install the browser for Playwright with `npx playwright install chromium`, or se
 
 ## Know the limits
 
-- The preview is at most 720 pixels on its longest side and corrects only shifts between photos, not rotation.
-- Dark and flat samples are saved but not applied yet.
+- The preview is at most 720 pixels on its longest side. Saved originals keep their full size.
+- Originals, darks and flats are saved one at a time. There is no button to save all of them yet.
+- Star candidates are bright points. The app does not check them against a star catalogue.
+- Dark and flat samples are saved but not applied.
 - A browser can delete its stored data, and a crash can lose a photo. **Download your originals before you clear a session.**
 - Session logs contain timing and phone orientation, and originals can contain location in their EXIF data. Treat both as private.
 - On Android, the share sheet opens only after you ask for an export.

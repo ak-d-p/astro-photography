@@ -56,7 +56,7 @@ If a finding should change the app, open an issue that links to it. A synthetic 
 
 ## Code Review Rules
 
-- Look first for lost or changed original photos, wrong capture settings and wrong stacking results.
+- Look first for lost or changed original photos and wrong capture settings.
 - Flag any claim about image quality that has no independently repeated test on a real phone.
 - Flag photos, coordinates, device IDs, participant records, secrets and signing keys.
 - Flag code or assets from the sister app, and new dependencies without a notice in public/credits.txt.
