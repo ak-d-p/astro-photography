@@ -2,6 +2,7 @@
   "name": "night-arc",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "python3 -m unittest discover -s bench && node --test",
