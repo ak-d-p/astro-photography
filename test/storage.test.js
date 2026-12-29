@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { saveFrame, updateFrame, listFrames, getFrame, clearFrames } from '../src/storage.js'
+import { saveFrame, listFrames, getFrame, clearFrames } from '../src/storage.js'
 
 const photo = new Blob([new Uint8Array([0, 42, 255])], { type: 'image/jpeg' })
 beforeEach(clearFrames)
@@ -29,24 +29,13 @@ test('duplicate photo leaves both stores untouched', async () => {
 test('failed metadata serialization rolls back the original too', async () => {
   await assert.rejects(saveFrame(1, photo, { bad: () => {} }), { name: 'DataCloneError' })
   assert.deepEqual(await listFrames(), [])
-  await saveFrame(1, photo, { state: 'saved' })
-  await assert.rejects(updateFrame(1, { bad: () => {} }), { name: 'DataCloneError' })
-  assert.deepEqual((await getFrame(1)).meta, { state: 'saved' })
+  assert.equal(await getFrame(1), undefined)
 })
 
-test('concurrent partial changes compose without replacing original data', async () => {
-  await saveFrame(1, photo, { state: 'pending', seconds: 3 })
-  await Promise.all([updateFrame(1, { state: 'processed' }), updateFrame(1, { excluded: true })])
-  const frame = await getFrame(1)
-  assert.deepEqual(frame.meta, { state: 'processed', seconds: 3, excluded: true })
-  assert.deepEqual(await frame.blob.arrayBuffer(), await photo.arrayBuffer())
-})
-
-test('clear removes both stores, no orphan metadata can be created', async () => {
+test('clear removes both stores', async () => {
   await saveFrame(1, photo)
   await clearFrames()
   assert.equal(await getFrame(1), undefined)
-  await assert.rejects(updateFrame(1, { state: 'processed' }), /not saved/)
   assert.deepEqual(await listFrames(), [])
   await saveFrame(1, photo)
 })

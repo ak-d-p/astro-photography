@@ -52,7 +52,7 @@ async function transact(stores, mode, queue) {
       tx.oncomplete = () => resolve(result?.())
       try {
         // Queue synchronously. Awaiting a separate task here could commit a partial write.
-        result = queue(tx, abort)
+        result = queue(tx)
       } catch (error) {
         abort(error)
       }
@@ -79,23 +79,6 @@ export async function saveFrame(id, blob, meta = {}) {
   await transact(both, 'readwrite', tx => {
     tx.objectStore(images).add(blob, id)
     tx.objectStore(records).add({ id, meta })
-  })
-}
-
-export async function updateFrame(id, patch) {
-  checkId(id)
-  checkMeta(patch)
-  await transact(records, 'readwrite', (tx, abort) => {
-    const store = tx.objectStore(records)
-    const read = store.get(id)
-    read.onsuccess = () => {
-      if (!read.result) return abort(new Error(`Frame ${id} was not saved.`))
-      try {
-        store.put({ id, meta: { ...read.result.meta, ...patch } })
-      } catch (error) {
-        abort(error)
-      }
-    }
   })
 }
 
