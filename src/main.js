@@ -1,3 +1,4 @@
+import { native, download, clearExports } from './export.js'
 import { sky, delta, separation } from './sky.js'
 import { draw } from './chart.js'
 import { enable, align, reading, resetAlign } from './sensors.js'
@@ -444,7 +445,7 @@ function render() {
       panel +=
         '<label id="comparison">Slide to compare · first accepted on the left<input id="wipe" type="range" value="50"></label><p>Experimental preview · translation only. Candidates are unverified. Original files stay on this device.</p>'
       foot =
-        button('export', 'Save preview PNG', 'primary') +
+        button('export', native ? 'Export preview PNG' : 'Save preview PNG', 'primary') +
         button('resume', 'Add more photos') +
         button('home', 'Back to chart')
     }
@@ -591,7 +592,9 @@ function wire() {
     (e) => ($('#single').style.clipPath = 'inset(0 ' + (100 - e.target.value) + '% 0 0)'),
     'input',
   )
-  on('#export', () => $('#result').toBlob((blob) => download(blob, 'night-arc-preview.png')))
+  on('#export', async () =>
+    download(await new Promise((done) => $('#result').toBlob(done)), 'night-arc-preview.png'),
+  )
   on('#home', () => go(0))
   on('#resume', () => go(location ? 3 : 0))
   on('#history', (e) => {
@@ -712,13 +715,6 @@ function progress() {
     )
   }
 }
-function download(blob, name) {
-  const a = document.createElement('a')
-  a.download = name
-  a.href = URL.createObjectURL(blob)
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
-}
 async function inspect(id) {
   const row = session.rows.find((r) => r.id === id)
   if (!row) return
@@ -727,14 +723,24 @@ async function inspect(id) {
   sheet(
     'Frame ' + id,
     '<img alt="Saved original" style="width:100%;max-height:40vh;object-fit:contain"><p id="detail"></p>' +
-      button('save', 'Save original') +
+      button('save', native ? 'Export original' : 'Save original') +
       (row.meta.kind === 'light'
         ? button('exclude', row.meta.excluded ? 'Include again' : 'Leave out of stack')
         : ''),
   )
   $('#sheet img').src = jobURL
   text('#detail', row.meta.source + ' · ' + describe(row))
-  on('#save', () => download(blob, 'frame-' + id + '.' + (blob.type.split('/')[1] || 'bin')))
+  on('#save', () =>
+    download(
+      blob,
+      'frame-' +
+        id +
+        '.' +
+        ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic' }[
+          blob.type
+        ] || 'bin'),
+    ),
+  )
   on('#exclude', async () => {
     dialog.close()
     await session.toggle(row)
@@ -747,6 +753,7 @@ async function run(files = null) {
   stop = false
   slip = false
   origin = null
+  const launch = performance.now()
   goal = session.lights.length + (files ? files.length : plan)
   go(6)
   try {
@@ -775,12 +782,19 @@ async function run(files = null) {
       text('#status', files ? 'Saving local files' : 'Capturing · ' + camera.source)
       const meta = files
         ? { kind: 'light' }
-        : { kind: 'light', target: target.name, requestedAt: Date.now(), motion: reading() }
+        : {
+            kind: 'light',
+            target: target.name,
+            requestedAt: Date.now(),
+            requestMs: performance.now() - launch,
+            motion: reading(),
+          }
       const blob = files ? files[i++] : await camera.photo()
       await session.append(blob, {
         ...meta,
         source: files ? 'Imported' : camera.source,
         receivedAt: Date.now(),
+        responseMs: performance.now() - launch,
       })
     }
   } catch (err) {
@@ -822,11 +836,23 @@ on('#menu', () => {
         ? '<p>Stop capture before managing files.</p>'
         : (saved ? button('restore', 'Review saved session', 'primary') : '') +
           button('import', 'Stack local photos') +
+          (saved && !session.pending ? button('log', 'Export session log') : '') +
           '<input type="file" multiple accept="image/jpeg,image/png,image/webp" hidden>' +
           (saved ? button('clear', 'Delete local session', 'warn') : '') +
           (location ? button('forget', 'Forget observing site') : '')) +
       '<p>Night Arc · experimental<br>Sky chart from XHIP and Astronomy Engine. No uploads. Device and sky performance untested.</p><a class="link" href="./credits.txt" target="_blank">Data and licences</a>',
   )
+  on('#log', () => {
+    const log = {
+      version: 1,
+      note: 'Times are request and receipt, never shutter duration. Candidate counts unverified. No field score.',
+      frames: session.rows,
+    }
+    return download(
+      new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' }),
+      'night-arc-log.json',
+    )
+  })
   on('#restore', () => {
     dialog.close()
     go(8)
@@ -846,6 +872,7 @@ on('#menu', () => {
   on('#clear', async () => {
     if (!confirm('Permanently delete every local original and its stack?')) return
     dialog.close()
+    await clearExports()
     await session.clear()
     go(0)
   })

@@ -21,3 +21,6 @@ CHROMIUM_PATH=/usr/bin/chromium npm run check passed, 9 Python + 25 Node + 2 bro
 
 ## Android checkpoint
 Android debug APK assembled with a verified debug signature. JVM offline asset test passed. Tooling in this workspace can be activated by sourcing /workspace/scratch/env.sh if it exists. For a fresh machine use README. No Android runtime or camera test on this machine. Next validate iOS project structure, native export and long-run fixtures.
+
+## Export checkpoint
+Android rebuild and JVM test passed with native share integration. Five browser tests now include the four requested lengths for synthetic imports and recovery and one simulated camera run of ten. Session menu exports local JSON. Test actual share and file retention on phones. See bench/TARGETS.md and research/REAL_IMAGE.md. A controlled Hubble crop shift was recovered, with no evidence for any field target.

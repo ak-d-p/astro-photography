@@ -12,3 +12,9 @@ Lab developed paired photometry. Orchestrator independently checked equal synthe
 
 ## 2 · Preview
 See STACK_REVIEW.md for independent synthetic failures and repeats. Rejected tested blank/noise fields after fixes, recovered 249/249 translations, only 2/10 frames at the low-contrast holdout level. Not an approved field algorithm. Calibration screening is experimental only. No dark subtraction or flat division on processed display pixels. Next obtain paired RAW lights, darks and flats before testing held-out calibration benefit.
+
+## 3 · Real image, controlled offset
+Lab recovered a known crop offset from a single public Hubble composite. Orchestrator independently decoded the original using ImageMagick with 960×832 crops at (20,20) and (13,25) and ran Stack.add twice. Reproduced 2,436 and 2,437 candidates, (+7, −5) px and unchanged spread 4.52652. See REAL_IMAGE.md for provenance and procedure. This proves neither that candidates are stars nor that noise falls. Still need distinct phone exposures.
+
+## 4 · Software integration
+Headless Chromium with generated local fixtures passed import, removal, rebuild after reload, preview and JSON export and session deletion at 10, 20, 75, 250 inputs. A simulated camera completed a timed ten-frame run plus dark and flat sample saves. No thermal, battery, efficiency, beginner or real rival data. Next acquire independent handset sessions. Never pool simulated and real runs.

@@ -1,61 +1,70 @@
 import { test, expect } from '@playwright/test'
 
-test('import, inspect, exclude, rebuild, reload, export and clear', async ({ page }) => {
-  await page.goto('/')
-  const file = await page.evaluate(() => {
-    const c = document.createElement('canvas')
-    c.width = 300
-    c.height = 200
-    const ctx = c.getContext('2d')
-    ctx.fillStyle = '#121212'
-    ctx.fillRect(0, 0, 300, 200)
-    for (const [x, y] of [
-      [30, 40],
-      [44, 120],
-      [90, 65],
-      [100, 114],
-      [220, 155],
-      [239, 36],
-      [140, 36],
-      [66, 140],
-    ]) {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 3)
-      g.addColorStop(0, '#fff')
-      g.addColorStop(1, '#121212')
-      ctx.fillStyle = g
-      ctx.fillRect(x - 3, y - 3, 6, 6)
-    }
-    return c.toDataURL().split(',')[1]
-  })
-  await page.click('#menu')
-  await page
-    .locator('input[type=file]')
-    .setInputFiles(
-      Array.from({ length: 10 }, (_, i) => ({
+for (const count of [10, 20, 75, 250])
+  test('import, exclude, reload, export and clear ' + count, async ({ page }) => {
+    await page.goto('/')
+    const file = await page.evaluate(() => {
+      const c = document.createElement('canvas')
+      c.width = 300
+      c.height = 200
+      const ctx = c.getContext('2d')
+      ctx.fillStyle = '#121212'
+      ctx.fillRect(0, 0, 300, 200)
+      for (const [x, y] of [
+        [30, 40],
+        [44, 120],
+        [90, 65],
+        [100, 114],
+        [220, 155],
+        [239, 36],
+        [140, 36],
+        [66, 140],
+      ]) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 3)
+        g.addColorStop(0, '#fff')
+        g.addColorStop(1, '#121212')
+        ctx.fillStyle = g
+        ctx.fillRect(x - 3, y - 3, 6, 6)
+      }
+      return c.toDataURL().split(',')[1]
+    })
+    await page.click('#menu')
+    await page.locator('input[type=file]').setInputFiles(
+      Array.from({ length: count }, (_, i) => ({
         name: i + '.png',
         mimeType: 'image/png',
         buffer: Buffer.from(file, 'base64'),
       })),
     )
-  await expect(page.locator('#counts dd').nth(1)).toHaveText('10')
-  await page.click('#history button:first-child')
-  await page.click('#exclude')
-  await expect(page.locator('#counts dd').nth(1)).toHaveText('9')
-  await page.reload()
-  await expect(page.locator('#error')).toContainText('Saved session')
-  await page.click('#menu')
-  await page.click('#restore')
-  await expect(page.locator('#counts dd').nth(1)).toHaveText('9')
-  const download = page.waitForEvent('download')
-  await page.click('#export')
-  expect((await download).suggestedFilename()).toBe('night-arc-preview.png')
-  page.on('dialog', (d) => d.accept())
-  await page.click('#menu')
-  await page.click('#clear')
-  await expect(page.locator('#target')).toBeVisible()
-  await page.click('#menu')
-  await expect(page.locator('#sheet')).toContainText('0 local files')
-})
+    await expect(page.locator('#counts dd').nth(1)).toHaveText(String(count), { timeout: 20000 })
+    await page.click('#history button:first-child')
+    await page.click('#exclude')
+    await expect(page.locator('#counts dd').nth(1)).toHaveText(String(count - 1), {
+      timeout: 20000,
+    })
+    await page.reload()
+    await expect(page.locator('#error')).toContainText('Saved session')
+    await page.click('#menu')
+    await page.click('#restore')
+    await expect(page.locator('#counts dd').nth(1)).toHaveText(String(count - 1), {
+      timeout: 20000,
+    })
+    const download = page.waitForEvent('download')
+    await page.click('#export')
+    expect((await download).suggestedFilename()).toBe('night-arc-preview.png')
+    page.on('dialog', (d) => d.accept())
+    await page.click('#menu')
+    const log = page.waitForEvent('download')
+    await page.click('#log')
+    const { readFile } = await import('node:fs/promises')
+    const report = JSON.parse(await readFile(await (await log).path(), 'utf8'))
+    expect(report.frames.length).toBe(count)
+    expect(report.frames[0].meta.excluded).toBe(true)
+    await page.click('#clear')
+    await expect(page.locator('#target')).toBeVisible()
+    await page.click('#menu')
+    await expect(page.locator('#sheet')).toContainText('0 local files')
+  })
 
 test('mocked camera mission saves ten unattended captures and calibration samples', async ({
   page,

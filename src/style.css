@@ -491,3 +491,6 @@ body.red {
     padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
   }
 }
+.red #sheet img {
+  filter: url(#red-light);
+}
