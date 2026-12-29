@@ -34,7 +34,7 @@ public class CaptureFilesTest {
         files.commit("1-a");
         assertEquals(List.of("2-b"), files.pending());
         assertTrue(files.raw("1-a").isFile());
-        assertEquals("{\"iso\":800}", Files.readString(files.details("1-a").toPath()));
+        assertEquals("{\"iso\":800}", new String(Files.readAllBytes(files.details("1-a").toPath())));
         files.clear();
         assertEquals(0, dir.list().length);
     }
