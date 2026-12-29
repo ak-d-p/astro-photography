@@ -31,4 +31,4 @@ Findings 2, 3, 4 and 6 are hypotheses about photo quality. They stay hypotheses 
 
 ## Next test
 
-On one real phone: read the exposure, ISO and focus ranges, then take RAW photos at 0.5, 4 and 10 s at two ISO values, plus 20 covered photos with the same settings. Record requested and actual exposure, gaps and gyro data. This is a first check of findings 3 to 6. An independent repeat must follow.
+On one real phone: read the exposure, ISO and focus ranges, then take RAW photos at 0.5, 4 and 10 s, each at two ISO values. Skip lengths that the phone does not allow. Then cover the lens and take 20 photos that match one set of the sky photos: 4 s at the higher ISO, or the longest supported length below 4 s at the higher ISO if the phone cannot do 4 s. Log which set you matched and any length that the phone refused. Record requested and actual exposure, gaps and gyro data. This is a first check of findings 3 to 6. An independent repeat must follow.
