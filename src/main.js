@@ -1,9 +1,10 @@
 import { motionLimit } from './exposure.js'
-import { native, download, clearExports } from './export.js'
+import { native, download, share, clearExports } from './export.js'
 import { sky, delta, separation } from './sky.js'
 import { draw } from './chart.js'
 import { enable, align, reading, resetAlign } from './sensors.js'
 import { Camera } from './camera.js'
+import { pickCamera, testCamera, formatExposure, rawUri } from './native-camera.js'
 import { Session } from './session.js'
 import { getFrame } from './storage.js'
 
@@ -39,7 +40,25 @@ const stages = [
 const dialog = $('dialog')
 const map = $('#map')
 const video = $('video')
-const camera = new Camera(video)
+const live = $('#live')
+let camera = new Camera(video)
+let ready // Resolves after the app has chosen the native or the browser camera.
+function chooseCamera() {
+  camera.stop()
+  const options = {
+    video,
+    image: live,
+    basic: localStorage.getItem('camera') === 'basic',
+    changed(message) {
+      if (aiming()) render()
+      error(message)
+    },
+  }
+  ready = pickCamera(options).then((picked) => {
+    camera = picked
+  })
+  return ready
+}
 const session = new Session(update)
 let location = JSON.parse(localStorage.getItem('site') || 'null')
 let chart,
@@ -327,9 +346,13 @@ const warning = () =>
 function render() {
   document.body.classList.toggle('capturing', stage === 6 && running)
   $('#picture').hidden = ![6, 7, 8].includes(stage)
-  video.hidden = !aiming() && !(stage === 6 && camera.track)
+  const view = camera.view
+  for (const el of [video, live]) {
+    const off = !camera.track && (el === live || !aiming())
+    el.hidden = el !== view || off || (!aiming() && stage !== 6)
+  }
   // Keep the video decoding for fresh-frame capture behind the preview.
-  video.style.opacity = stage === 6 ? '0' : '1'
+  view.style.opacity = stage === 6 ? '0' : '1'
   $('#cross').hidden = !aiming() || !camera.track
   map.hidden = !(stage < 3 || (aiming() && !camera.track))
   html(
@@ -429,6 +452,14 @@ function render() {
       panel +=
         '<details><summary>Motion limit · experimental</summary><p>After the timer, shorten the shutter once using recent gyro speed. This assumes constant rotation. Actual blur can differ.</p><label>Allowed movement · arcseconds<input id="arcsec" type="number" min="0.01" step="any" placeholder="Off"></label><p id="estimate"></p></details>'
     foot = primary('launch', 'Launch with timer') + button('cancel', 'Return to chart')
+    const { rawBytes } = camera.info ?? {}
+    if (rawBytes)
+      panel +=
+        '<p>Each photo also saves a RAW file of about ' +
+        Math.round(rawBytes / 1e6) +
+        ' MB. 75 photos need about ' +
+        ((75 * rawBytes) / 1e9).toFixed(1) +
+        ' GB.</p>'
     navigator.storage
       ?.estimate?.()
       .then(({ quota, usage }) => {
@@ -488,6 +519,22 @@ function render() {
   redraw()
 }
 
+const slider = (c) =>
+  ' · ' +
+  c.value +
+  ' ' +
+  c.unit +
+  '<input id="' +
+  c.key +
+  '" type="range" min="' +
+  c.min +
+  '" max="' +
+  c.max +
+  '" step="' +
+  c.step +
+  '" value="' +
+  c.value +
+  '"></label>'
 function controls() {
   const controls = camera.controls
   html(
@@ -497,21 +544,24 @@ function controls() {
         (c) =>
           '<label>' +
           c.label +
-          ' · ' +
-          c.value +
-          ' ' +
-          c.unit +
-          '<input id="' +
-          c.key +
-          '" type="range" min="' +
-          c.min +
-          '" max="' +
-          c.max +
-          '" step="' +
-          c.step +
-          '" value="' +
-          c.value +
-          '"></label>',
+          (c.options
+            ? '<select id="' +
+              c.key +
+              '">' +
+              c.options
+                .map(
+                  (o) =>
+                    '<option value="' +
+                    o.value +
+                    '"' +
+                    (o.value === c.value ? ' selected' : '') +
+                    '>' +
+                    o.label +
+                    '</option>',
+                )
+                .join('') +
+              '</select></label>'
+            : slider(c)),
       )
       .join('') || '<p>This camera exposes automatic controls only.</p>',
   )
@@ -541,6 +591,7 @@ async function open() {
   requesting = true
   try {
     error('')
+    await ready
     await camera.start()
     if (!aiming()) camera.stop()
     else render()
@@ -622,6 +673,22 @@ function update({ preview, w, h, clear, error: failure }) {
   }
   if (stage >= 6) progress()
 }
+// What the camera reported for this photo, and the request when they differ.
+function settings({ actual, requestedSettings, raw }) {
+  const parts = []
+  if (actual?.exposureNs) {
+    const asked = requestedSettings?.exposureNs
+    parts.push(
+      formatExposure(actual.exposureNs) +
+        (asked && Math.abs(asked / actual.exposureNs - 1) > 0.1
+          ? ' (asked for ' + formatExposure(asked) + ')'
+          : ''),
+    )
+  }
+  if (actual?.iso) parts.push('ISO ' + actual.iso)
+  if (raw) parts.push('RAW saved')
+  return parts.map((p) => ' · ' + p).join('')
+}
 function describe(row) {
   const r = row?.result
   if (!r) return 'Processing saved photo…'
@@ -651,7 +718,11 @@ function progress() {
   )
   text(
     '#last',
-    last ? '#' + last.id + ' · ' + describe(last) : session.pending ? 'Reading originals…' : '',
+    last
+      ? '#' + last.id + ' · ' + describe(last) + settings(last.meta)
+      : session.pending
+        ? 'Reading originals…'
+        : '',
   )
   const strip = $('#history')
   const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 5
@@ -693,10 +764,14 @@ async function inspect(id) {
   sheet(
     'Frame ' + id,
     '<img alt="Saved original" style="width:100%;max-height:40vh;object-fit:contain"><p id="detail"></p>' +
-      button('save', native ? 'Export original' : 'Save original'),
+      (row.meta.raw
+        ? button('raw', 'Export RAW · ' + Math.round(row.meta.raw.bytes / 1e6) + ' MB', 'primary') +
+          button('save', 'Export JPEG')
+        : button('save', native ? 'Export original' : 'Save original')),
   )
   $('#sheet img').src = jobURL
-  text('#detail', row.meta.source + ' · ' + describe(row))
+  text('#detail', row.meta.source + ' · ' + describe(row) + settings(row.meta))
+  on('#raw', async () => share(await rawUri(row.meta.raw.name), 'frame-' + id + '.dng'))
   on('#save', () =>
     download(
       blob,
@@ -749,24 +824,27 @@ async function run(files = null) {
       }
       $('#override').hidden = true
       text('#status', files ? 'Saving local files' : 'Capturing · ' + camera.source)
-      const meta = files
-        ? { kind: 'light' }
-        : {
-            kind: 'light',
-            target: target.name,
-            requestedAt: Date.now(),
-            requestMs: performance.now() - launch,
-            motionToleranceArcsec: tolerance,
-            requestedSettings: { ...camera.manual },
-            motion: reading(),
-          }
-      const blob = files ? files[i++] : await camera.photo()
-      await session.append(blob, {
-        ...meta,
-        source: files ? 'Imported' : camera.source,
-        receivedAt: Date.now(),
-        responseMs: performance.now() - launch,
-      })
+      if (files) {
+        await session.append(files[i++], {
+          kind: 'light',
+          source: 'Imported',
+          receivedAt: Date.now(),
+          responseMs: performance.now() - launch,
+        })
+        continue
+      }
+      await keepPhoto(
+        {
+          kind: 'light',
+          target: target.name,
+          requestedAt: Date.now(),
+          requestMs: performance.now() - launch,
+          motionToleranceArcsec: tolerance,
+          requestedSettings: { ...camera.manual },
+          motion: reading(),
+        },
+        launch,
+      )
     }
   } catch (err) {
     running = false
@@ -779,18 +857,31 @@ async function run(files = null) {
   }
   go(files ? 8 : session.lights.length ? 7 : 5)
 }
+// Takes one photo and stores it with the settings that the camera really used.
+// The browser camera does not report them, so they are recorded as unknown (null).
+async function keepPhoto(meta, launch = performance.now()) {
+  const blob = await camera.photo(meta)
+  await session.append(blob, {
+    ...meta,
+    actual: { exposureNs: null, iso: null },
+    ...camera.details,
+    source: camera.source,
+    receivedAt: Date.now(),
+    responseMs: performance.now() - launch,
+  })
+  await camera.saved?.()
+}
 async function calibrate(kind) {
   if (busy()) return
   writing = true
-  video.hidden = false
+  camera.view.hidden = false
   text('#status', 'Taking ' + kind + '…')
   try {
-    const blob = await camera.photo()
-    await session.append(blob, { kind, source: camera.source, receivedAt: Date.now() })
+    await keepPhoto({ kind, requestedAt: Date.now(), requestedSettings: { ...camera.manual } })
     text('#status', 'Saved ' + kind + ' sample')
   } finally {
     writing = false
-    video.hidden = true
+    camera.view.hidden = true
   }
 }
 document.addEventListener('visibilitychange', () => {
@@ -807,6 +898,15 @@ on('#menu', () => {
         ? '<p>Stop capture before managing files.</p>'
         : (saved ? button('restore', 'Review saved session', 'primary') : '') +
           button('import', 'Import local photos') +
+          (camera.report?.chosen != null ? button('test', 'Test camera limits') : '') +
+          (native && (camera.report?.chosen != null || localStorage.getItem('camera') === 'basic')
+            ? button(
+                'basic',
+                localStorage.getItem('camera') === 'basic'
+                  ? 'Use the RAW camera'
+                  : 'Use the basic camera',
+              )
+            : '') +
           (saved && !session.pending ? button('log', 'Export session log') : '') +
           '<input type="file" multiple accept="image/jpeg,image/png,image/webp" hidden>' +
           (saved ? button('clear', 'Delete local session', 'warn') : '') +
@@ -817,12 +917,57 @@ on('#menu', () => {
     const log = {
       version: 1,
       note: 'Times are request and receipt, never shutter duration. Candidate counts unverified. No field score.',
+      camera: camera.report ?? null,
       frames: session.rows,
     }
     return download(
       new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' }),
       'night-arc-log.json',
     )
+  })
+  on('#test', async () => {
+    dialog.close()
+    if (!camera.track) {
+      go(3)
+      await open()
+    }
+    writing = true
+    try {
+      const results = await testCamera(camera, (message) => error(message))
+      error('')
+      const report = { version: 1, camera: camera.report, results }
+      sheet(
+        'Camera limits',
+        '<p>' +
+          results
+            .map(
+              ({ requested, actual }) =>
+                'Asked for ' +
+                formatExposure(requested.exposureNs) +
+                ', camera used ' +
+                (actual.exposureNs ? formatExposure(actual.exposureNs) : 'an unknown time'),
+            )
+            .join('<br>') +
+          '</p><p>The report has the phone model and camera limits. It has no photos and no location.</p>' +
+          button('report', 'Export camera report', 'primary'),
+      )
+      on('#report', () =>
+        download(
+          new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
+          'night-arc-camera.json',
+        ),
+      )
+    } finally {
+      writing = false
+      render()
+    }
+  })
+  on('#basic', async () => {
+    dialog.close()
+    if (localStorage.getItem('camera') === 'basic') localStorage.removeItem('camera')
+    else localStorage.setItem('camera', 'basic')
+    await chooseCamera()
+    render()
   })
   on('#restore', () => {
     dialog.close()
@@ -856,6 +1001,7 @@ on('#menu', () => {
     go(0)
   })
 })
+chooseCamera()
 refresh()
 choose(target)
 session

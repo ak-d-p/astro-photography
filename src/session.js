@@ -1,4 +1,5 @@
 import { saveFrame, listFrames, clearFrames } from './storage.js'
+import { recoverPhotos, clearNative } from './native-camera.js'
 
 export class Session {
   constructor(changed) {
@@ -40,6 +41,7 @@ export class Session {
   async restore() {
     this.rows = await listFrames()
     this.reset()
+    await recoverPhotos(this.rows, (blob, meta) => this.append(blob, meta))
   }
   async append(blob, meta) {
     const id = (this.rows.at(-1)?.id || 0) + 1
@@ -49,6 +51,7 @@ export class Session {
     this.changed({})
   }
   async clear() {
+    await clearNative()
     await clearFrames()
     this.rows = []
     this.reset()

@@ -14,6 +14,10 @@ export async function clearExports() {
   }
 }
 
+export async function share(uri, name) {
+  await Share.share({ files: [uri], dialogTitle: 'Export ' + name })
+}
+
 export async function download(blob, name) {
   if (native) {
     const data = await new Promise((resolve, reject) => {
@@ -29,7 +33,7 @@ export async function download(blob, name) {
       recursive: true,
     })
     // Android may read the file after the share sheet closes. Keep it until session deletion.
-    await Share.share({ files: [file.uri], dialogTitle: 'Export ' + name })
+    await share(file.uri, name)
     return
   }
   const a = document.createElement('a')
