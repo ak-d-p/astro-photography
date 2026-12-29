@@ -1,6 +1,6 @@
 # Acceptance ledger · v0.1
 
-Every field result below is **not tested**. No rival ranking. No completed handset or participant runs. Do not fill a cell with a lab surrogate. Append new rows by release, OS, device, observer block and contender. Preserve regressions. Use the protocol in README.md.
+Every field result below is **not tested**. No rival ranking. No completed handset or participant runs. Do not fill a cell with a lab surrogate. Append new rows by release, OS, device, observer block and contender. Preserve regressions. Use the protocol in README.md. Night Arc does not stack. For rows that need a stack, use an external stacker on the originals and record its name and version.
 
 | Target | Required evidence | Field result |
 | --- | --- | --- |

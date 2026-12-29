@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 for (const count of [10, 20, 75, 250])
-  test('import, exclude, reload, export and clear ' + count, async ({ page }) => {
+  test('import, inspect, reload, export and clear ' + count, async ({ page }) => {
     await page.goto('/')
     const file = await page.evaluate(() => {
       const c = document.createElement('canvas')
@@ -36,30 +36,37 @@ for (const count of [10, 20, 75, 250])
         buffer: Buffer.from(file, 'base64'),
       })),
     )
-    await expect(page.locator('#counts dd').nth(1)).toHaveText(String(count), { timeout: 20000 })
-    await page.click('#history button:first-child')
-    await page.click('#exclude')
-    await expect(page.locator('#counts dd').nth(1)).toHaveText(String(count - 1), {
-      timeout: 20000,
-    })
+    const checked = async () => {
+      await expect(page.locator('#counts dd').nth(0)).toHaveText(String(count))
+      await expect(page.locator('#counts dd').nth(2)).toHaveText('0', { timeout: 20000 })
+      await expect(page.locator('#counts dd').nth(1)).toHaveText('8')
+      await expect(page.locator('#last')).toContainText('#' + count + ' · 8 star candidates')
+    }
+    const { readFile } = await import('node:fs/promises')
+    const original = async (id) => {
+      await page.click('#history button:nth-child(' + id + ')')
+      const saved = page.waitForEvent('download')
+      await page.click('#save')
+      const download = await saved
+      expect(download.suggestedFilename()).toBe('frame-' + id + '.png')
+      expect((await readFile(await download.path())).equals(Buffer.from(file, 'base64'))).toBe(true)
+      await page.click('#close')
+    }
+    await checked()
+    await original(1)
     await page.reload()
     await expect(page.locator('#error')).toContainText('Saved session')
     await page.click('#menu')
     await page.click('#restore')
-    await expect(page.locator('#counts dd').nth(1)).toHaveText(String(count - 1), {
-      timeout: 20000,
-    })
-    const download = page.waitForEvent('download')
-    await page.click('#export')
-    expect((await download).suggestedFilename()).toBe('night-arc-preview.png')
+    await checked()
+    await original(count)
     page.on('dialog', (d) => d.accept())
     await page.click('#menu')
     const log = page.waitForEvent('download')
     await page.click('#log')
-    const { readFile } = await import('node:fs/promises')
     const report = JSON.parse(await readFile(await (await log).path(), 'utf8'))
     expect(report.frames.length).toBe(count)
-    expect(report.frames[0].meta.excluded).toBe(true)
+    expect(report.frames[0].result.stars).toBe(8)
     await page.click('#clear')
     await expect(page.locator('#target')).toBeVisible()
     await page.click('#menu')
@@ -91,8 +98,19 @@ test('mocked camera mission saves ten unattended captures and calibration sample
   await expect(page.locator('#history button')).toHaveCount(11)
   await page.click('#flat')
   await expect(page.locator('#history button')).toHaveCount(12)
-  await page.click('#reveal')
-  await expect(page.locator('h1')).toHaveText('Single / Stack')
+  await page.click('#review')
+  await expect(page.locator('h1')).toHaveText('Your photos')
+  for (const [id, name] of [
+    [1, 'frame-1'],
+    [11, 'frame-11'],
+    [12, 'frame-12'],
+  ]) {
+    await page.click('#history button:nth-child(' + id + ')')
+    const saved = page.waitForEvent('download')
+    await page.click('#save')
+    expect((await saved).suggestedFilename()).toMatch(new RegExp('^' + name + '\\.(jpg|png)$'))
+    await page.click('#close')
+  }
 })
 
 test('simulated orientation slip pauses capture, returns and accepts early stop', async ({
@@ -130,6 +148,6 @@ test('simulated orientation slip pauses capture, returns and accepts early stop'
   await page.evaluate(() => (window.heading = 0))
   await expect(page.locator('#history button').nth(n)).toBeVisible()
   await page.click('#stop')
-  await expect(page.locator('#reveal')).toBeVisible()
+  await expect(page.locator('#review')).toBeVisible()
   expect(await page.locator('#history button').count()).toBeLessThan(85)
 })

@@ -1,4 +1,4 @@
-import { saveFrame, updateFrame, listFrames, clearFrames } from './storage.js'
+import { saveFrame, listFrames, clearFrames } from './storage.js'
 
 export class Session {
   constructor(changed) {
@@ -12,11 +12,11 @@ export class Session {
     this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
     this.pending = 0
     this.worker.onmessage = ({ data }) => {
-      const { id, preview, single, w, h, ...result } = data
+      const { id, preview, w, h, ...result } = data
       const row = this.rows.find((r) => r.id === id)
       row.result = result
       this.pending--
-      this.changed({ preview, single, w, h })
+      this.changed({ preview, w, h })
     }
     this.worker.onerror = () => {
       this.pending = 0
@@ -48,12 +48,6 @@ export class Session {
     this.queue(id)
     this.changed({})
   }
-  async toggle(row) {
-    const excluded = !row.meta.excluded
-    await updateFrame(row.id, { excluded })
-    row.meta.excluded = excluded
-    this.reset()
-  }
   async clear() {
     await clearFrames()
     this.rows = []
@@ -61,8 +55,5 @@ export class Session {
   }
   get lights() {
     return this.rows.filter((r) => r.meta.kind === 'light')
-  }
-  get used() {
-    return this.rows.filter((r) => r.result?.used)
   }
 }

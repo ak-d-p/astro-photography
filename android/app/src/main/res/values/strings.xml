@@ -2,6 +2,4 @@
 <resources>
     <string name="app_name">Night Arc</string>
     <string name="title_activity_main">Night Arc</string>
-    <string name="package_name">app.nightarc.field</string>
-    <string name="custom_url_scheme">app.nightarc.field</string>
 </resources>

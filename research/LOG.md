@@ -22,5 +22,8 @@ Headless Chromium with generated local fixtures passed import, removal, rebuild 
 ## 5 · Motion controls
 Optional angular limit divides the user's tolerance by the recent angular speed and snaps down to a supported manual shutter. Only tested arithmetic and invalid inputs. Constant future speed is an unproven assumption. No automatic trigger or claim of blur accuracy. Mocked heading change paused capture and returning resumed it. Next compare actual exposure metadata and independently labeled star shapes on held-out runs.
 
-## 6 · Interrupted capture
+## 6 · Stacking removed
+Decision by legendary-monk on 2026-12-29: Night Arc captures and the sister app stacks. Removed alignment, stacking, the noise graph and the preview export (issue #10). Rounds 2 and 3 describe code that is no longer on main. The star candidate count stays as an unverified check of each photo. No new measurement.
+
+## 7 · Interrupted capture
 Lab reloaded the page, killed the browser four times and reached a storage limit during simulated capture. Every original shown as saved kept its SHA-256 hash. Found and fixed a full-storage error without a reason. Synthetic data, desktop Chromium only, not repeated independently. Power loss, calls, suspension and eviction untested. See SURVIVAL.md. Next repeat on a real phone.

@@ -1,5 +1,7 @@
 # Deep field registration sanity check
 
+> **Historical.** Stacking was removed from Night Arc on 2026-12-29 (issue #10), so `src/stack.js` is no longer on main. To repeat these commands, check out commit `05b7ce7`.
+
 Lab round, source SHA-256 `54ffc2c18e3bdf982e2a4527050d7b269553a96174328ad3bd39ebac66b9d576` for `src/stack.js`. One real, galaxy-rich astronomical image. No phone, field trial, rival, catalogue match or second exposure. Cropping the **same** image twice preserves identical noise and gives a known integer shift. This only checks the preview's ability to recover that shift and preserve the reference.
 
 ## Data
