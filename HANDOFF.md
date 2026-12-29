@@ -18,3 +18,6 @@ npm test passed (9 Python and 20 Node tests). Camera tests use mocks. src/camera
 
 ## Mission UI checkpoint
 CHROMIUM_PATH=/usr/bin/chromium npm run check passed, 9 Python + 25 Node + 2 browser. Browser verified 10 hands-off simulated frames, two sample saves, synthetic import, exclusion, reload/rebuild, download and deletion. The nine stages include motion permission, a relative two-second gyro reading, optional star offset, device-dependent camera controls, a timer, user-selected lengths, pause for estimated drift, add/stop, candidate and noise review, calibration screening and a wipe comparison. Camera stream can be processed video. Storage may be evicted. Browser helpers require secure context. Only controlled synthetic fixtures so far. Next package for device testing.
+
+## Android checkpoint
+Android debug APK assembled with a verified debug signature. JVM offline asset test passed. Tooling in this workspace can be activated by sourcing /workspace/scratch/env.sh if it exists. For a fresh machine use README. No Android runtime or camera test on this machine. Next validate iOS project structure, native export and long-run fixtures.
