@@ -1,0 +1,24 @@
+{
+  "name": "night-arc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "python3 -m unittest discover -s bench && node --test",
+    "dev": "vite --host 0.0.0.0",
+    "build": "npm test && vite build",
+    "sync": "npm run build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/ios": "7.6.11",
+    "astronomy-engine": "2.1.19"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11",
+    "@playwright/test": "1.66.1",
+    "fake-indexeddb": "6.2.9",
+    "vite": "7.3.8"
+  }
+}

@@ -78,7 +78,7 @@ def score(run):
             raise ValueError(name)
         metric(name, sum(trials)/len(trials) if len(trials) >= 10 else None, lambda v: v >= .9)
     noise = run.get('noise', [])
-    max_used = sum(r['used'] is True for r in rows) if flags('used') else len(rows)
+    max_used = sum(r.get('used') is True for r in rows)
     prev = 0
     gain = []
     for count, sigma in noise:

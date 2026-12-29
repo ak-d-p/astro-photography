@@ -52,3 +52,6 @@ class Bench(unittest.TestCase):
         run['noise'] = [[1, 3]]
         with self.assertRaises(ValueError):
             score(run)
+        run['frames'][0].pop('used')
+        with self.assertRaises(ValueError):
+            score(run)
