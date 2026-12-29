@@ -55,7 +55,7 @@ test('saves 250 lights, a dark and a flat into separate folders', async ({ page 
   await page.addInitScript(fakePicker)
   await seed(page, 250)
   await page.click('#all')
-  await expect(page.locator('#saving')).toContainText('252 files ·', { timeout: 30000 })
+  await expect(page.locator('#saving')).toContainText('252 photos ·', { timeout: 30000 })
   const saved = await page.evaluate(listSaved)
   expect(saved.length).toBe(252)
   const short = saved.map(([path, ...rest]) => [path.split('/').slice(1).join('/'), ...rest])
@@ -124,5 +124,5 @@ test('stop and failure never report success, and a closed picker changes nothing
   await expect(page.locator('#history button')).toHaveCount(252)
   // A new export works after a stop.
   await page.click('#all')
-  await expect(page.locator('#saving')).toContainText('252 files ·', { timeout: 30000 })
+  await expect(page.locator('#saving')).toContainText('252 photos ·', { timeout: 30000 })
 })

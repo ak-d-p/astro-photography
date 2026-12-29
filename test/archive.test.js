@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Zip, exportOriginals, originalPath, sessionName } from '../src/archive.js'
-import { writeNative } from '../src/export.js'
+import { copyNative, writeNative } from '../src/export.js'
 
 const live = () => new AbortController().signal
 const jpeg = (size = 10) =>
@@ -61,7 +61,7 @@ test('lights, darks and flats get separate folders and the right extension', () 
 
 test('a session keeps its folder name when photos are added', () => {
   const name = sessionName([row(1)])
-  assert.match(name, /^\d{4}-\d\d-\d\d-\d{6}$/)
+  assert.match(name, /^\d{4}-\d\d-\d\d-\d{6}-000$/)
   assert.equal(sessionName([row(1), { id: 2, meta: { receivedAt: 1767009999000 } }]), name)
   assert.equal(sessionName([{ id: 1, meta: {} }]), 'session')
 })
@@ -164,4 +164,31 @@ test('a full phone or a stop leaves no partial file', async () => {
     name: 'AbortError',
   })
   assert.equal(stopped.saved.size, 0)
+})
+
+test('a RAW original is copied beside its JPEG and replaces a partial copy', async () => {
+  const { saved, files } = phone()
+  files.copies = 0
+  files.copy = async ({ from, to }) => {
+    files.copies++
+    assert.equal(from, 'night-arc-originals/p1.dng')
+    saved.set(to, Buffer.alloc(files.copies === 1 ? 5 : 9))
+  }
+  const photo = row(1)
+  photo.meta.raw = { name: 'p1', bytes: 9 }
+  const run = () =>
+    exportOriginals([photo], {
+      read: async () => ({ blob: jpeg() }),
+      write: (path, blob) => writeNative(files, path, blob, live()),
+      copyRaw: (path, raw) => copyNative(files, raw, path, live()),
+      progress() {},
+      signal: live(),
+    })
+  await assert.rejects(run(), /incomplete RAW/)
+  assert.deepEqual([...saved.keys()], ['lights/light-0001.jpg'])
+  saved.set('lights/light-0001.dng', Buffer.alloc(3))
+  assert.equal(await run(), 19)
+  assert.equal(saved.get('lights/light-0001.dng').length, 9)
+  await run()
+  assert.equal(files.copies, 2)
 })

@@ -46,7 +46,7 @@ function nextFrame(video, signal) {
 
 export class Camera {
   constructor(video) {
-    this.video = video
+    this.video = this.view = video
   }
 
   async start() {

@@ -15,6 +15,10 @@ export async function clearExports() {
   }
 }
 
+export async function share(uri, name) {
+  await Share.share({ files: [uri], dialogTitle: 'Export ' + name })
+}
+
 function base64(blob) {
   return new Promise((resolve, reject) => {
     const file = new FileReader()
@@ -34,7 +38,7 @@ export async function download(blob, name) {
       recursive: true,
     })
     // Android may read the file after the share sheet closes. Keep it until session deletion.
-    await Share.share({ files: [file.uri], dialogTitle: 'Export ' + name })
+    await share(file.uri, name)
     return
   }
   const a = document.createElement('a')
@@ -66,6 +70,28 @@ export async function writeNative(files, path, blob, signal) {
   }
 }
 
+// Copies a RAW original inside the phone, because it is too large for the bridge.
+export async function copyNative(files, { name, bytes }, path, signal) {
+  signal.throwIfAborted()
+  const target = { directory: Directory.Documents, path }
+  const size = async () => (await files.stat(target)).size
+  const present = await size().catch(() => -1)
+  if (present === bytes) return
+  if (present >= 0) await files.deleteFile(target)
+  try {
+    await files.copy({
+      from: 'night-arc-originals/' + name + '.dng',
+      directory: Directory.Data,
+      to: path,
+      toDirectory: Directory.Documents,
+    })
+    if ((await size()) !== bytes) throw new Error('The phone saved an incomplete RAW file.')
+  } catch (error) {
+    await files.deleteFile(target).catch(() => {})
+    throw error
+  }
+}
+
 async function writeFolder(root, path, blob, signal) {
   const names = path.split('/')
   const file = names.pop()
@@ -83,6 +109,7 @@ export async function openDestination(session, signal) {
     const root = 'Night Arc/' + session
     return {
       write: (path, blob) => writeNative(Filesystem, root + '/' + path, blob, signal),
+      copyRaw: (path, raw) => copyNative(Filesystem, raw, root + '/' + path, signal),
       finish: () => 'Saved in Documents/' + root + '.',
     }
   }

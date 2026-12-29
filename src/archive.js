@@ -19,7 +19,9 @@ export function sessionName(rows) {
   return (
     [time.getFullYear(), pad(time.getMonth() + 1), pad(time.getDate())].join('-') +
     '-' +
-    [time.getHours(), time.getMinutes(), time.getSeconds()].map((n) => pad(n)).join('')
+    [time.getHours(), time.getMinutes(), time.getSeconds()].map((n) => pad(n)).join('') +
+    '-' +
+    pad(time.getMilliseconds(), 3)
   )
 }
 
@@ -30,14 +32,19 @@ export function originalPath({ id, meta }, blob) {
 }
 
 // Stops at the first problem. A caller that gets a result knows that every original was written.
-export async function exportOriginals(rows, { read, write, progress, signal }) {
+export async function exportOriginals(rows, { read, write, copyRaw, progress, signal }) {
   let bytes = 0
   for (const [index, row] of rows.entries()) {
     signal.throwIfAborted()
     const blob = (await read(row.id))?.blob
     if (!blob?.size) throw new Error('Frame ' + row.id + ' could not be read.')
-    await write(originalPath(row, blob), blob, row.meta)
+    const path = originalPath(row, blob)
+    await write(path, blob, row.meta)
     bytes += blob.size
+    if (row.meta.raw) {
+      await copyRaw(path.replace(/\.\w+$/, '.dng'), row.meta.raw)
+      bytes += row.meta.raw.bytes
+    }
     progress(index + 1)
   }
   signal.throwIfAborted()
