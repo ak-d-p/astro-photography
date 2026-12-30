@@ -695,6 +695,7 @@ function update({ preview, w, h, clear, error: failure }) {
     canvas.getContext('2d').putImageData(new ImageData(preview, w, h), 0, 0)
   }
   if (stage >= 6) progress()
+  detail()
 }
 // What the camera reported for this photo, and the request when they differ.
 function settings({ actual, requestedSettings, raw }) {
@@ -779,6 +780,7 @@ function progress() {
           : 'No photos yet.',
     )
 }
+let detail = () => {} // Shows the newest result of the inspected photo.
 async function inspect(id) {
   const row = session.rows.find((r) => r.id === id)
   if (!row) return
@@ -794,7 +796,8 @@ async function inspect(id) {
         : button('save', native ? 'Export original' : 'Save original')),
   )
   $('#sheet img').src = jobURL
-  text('#detail', row.meta.source + ' · ' + describe(row) + settings(row.meta))
+  detail = () => text('#detail', row.meta.source + ' · ' + describe(row) + settings(row.meta))
+  detail()
   on('#raw', async () => share(await rawUri(row.meta.raw.name), 'frame-' + id + '.dng'))
   on('#save', () => download(blob, 'frame-' + id + '.' + extension(blob)))
 }
