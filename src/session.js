@@ -8,6 +8,7 @@ export class Session {
     this.pending = 0
   }
 
+  // Loads the worker and an empty preview. Saved photos wait for check().
   reset() {
     this.worker?.terminate()
     this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
@@ -28,13 +29,16 @@ export class Session {
       })
     }
     this.changed({ clear: true })
-    for (const row of this.rows) {
-      delete row.result
-      this.queue(row.id)
-    }
+    for (const row of this.rows) delete row.result
+    this.queued = new Set()
+  }
+  // Reading every original takes long in a large session, so do it only when a result is shown.
+  check(rows = this.rows) {
+    for (const { id } of rows) if (!this.queued.has(id)) this.queue(id)
   }
   queue(id) {
     if (!this.worker) return
+    this.queued.add(id)
     this.pending++
     this.worker.postMessage(id)
   }

@@ -15,7 +15,8 @@ const html = (selector, markup) => {
 }
 const text = (selector, value) => {
   const el = $(selector)
-  if (el) el.textContent = value
+  // The instruments call this all the time. An unchanged text must not cause a new layout.
+  if (el && el.textContent !== String(value)) el.textContent = value
 }
 const deg = (n) => n.toFixed(1) + '°'
 const arrow = '<svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>'
@@ -604,6 +605,7 @@ function go(n) {
   stage = n
   if (n < 6 && Date.now() - lastChart > 15000) refresh()
   if (n < 3 || n === 8) camera.stop()
+  if (n > 6) session.check()
   render()
 }
 async function open() {
@@ -693,6 +695,7 @@ function update({ preview, w, h, clear, error: failure }) {
     canvas.getContext('2d').putImageData(new ImageData(preview, w, h), 0, 0)
   }
   if (stage >= 6) progress()
+  detail()
 }
 // What the camera reported for this photo, and the request when they differ.
 function settings({ actual, requestedSettings, raw }) {
@@ -777,9 +780,11 @@ function progress() {
           : 'No photos yet.',
     )
 }
+let detail = () => {} // Shows the newest result of the inspected photo.
 async function inspect(id) {
   const row = session.rows.find((r) => r.id === id)
   if (!row) return
+  session.check([row])
   const { blob } = await getFrame(id)
   jobURL = URL.createObjectURL(blob)
   sheet(
@@ -791,7 +796,8 @@ async function inspect(id) {
         : button('save', native ? 'Export original' : 'Save original')),
   )
   $('#sheet img').src = jobURL
-  text('#detail', row.meta.source + ' · ' + describe(row) + settings(row.meta))
+  detail = () => text('#detail', row.meta.source + ' · ' + describe(row) + settings(row.meta))
+  detail()
   on('#raw', async () => share(await rawUri(row.meta.raw.name), 'frame-' + id + '.dng'))
   on('#save', () => download(blob, 'frame-' + id + '.' + extension(blob)))
 }
@@ -979,7 +985,14 @@ on('#menu', () => {
           (location ? button('forget', 'Forget observing site') : '')) +
       '<p>Night Arc · experimental<br>Sky chart from XHIP and Astronomy Engine. No uploads. Device and sky performance untested.</p><a class="link" href="./credits.txt" target="_blank">Data and licences</a>',
   )
-  on('#log', () => {
+  on('#log', async () => {
+    session.check()
+    while (session.pending) {
+      text('#log', 'Checking photos · ' + session.pending + ' left')
+      await sleep(100)
+      if (!dialog.open) return
+    }
+    text('#log', 'Export session log')
     const log = {
       version: 1,
       note: 'Times are request and receipt, never shutter duration. Candidate counts unverified. No field score.',

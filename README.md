@@ -82,6 +82,14 @@ cd android
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
 ```
 
+To make a release, change `versionCode` and `versionName` in `android/app/build.gradle` and merge to main. A GitHub workflow then builds the optimized APK, tests it on an emulator and makes a draft release with the unsigned APK. Sign that file with the release key, replace it in the draft, and publish:
+
+```sh
+apksigner sign --ks <keystore> --out night-arc-<version>.apk night-arc-<version>-unsigned.apk
+```
+
+Always use the same key. Android refuses an update with a different key, and an uninstall deletes the photos in the app. Never put the key in this repo.
+
 The phone needs an up-to-date Android System WebView with module workers, OffscreenCanvas and IndexedDB. The Android JVM test compares the bundle with `dist`. A GitHub workflow runs the camera code on an emulator with a simulated RAW camera. Tests of real camera hardware need a physical phone. The repo contains no store signing keys.
 
 The iPhone project is on the branch `wip/ios-device-build` until it passes Xcode and handset tests. Use the build instructions on that branch.
