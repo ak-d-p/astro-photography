@@ -27,8 +27,10 @@ try {
     await shell('pm grant ' + pkg + ' android.permission.' + name)
 
   let page = await start()
+  // Android writes localStorage late, so a forced stop here would lose the site. Reload instead.
   await page.evaluate(() => localStorage.setItem('site', JSON.stringify({ lat: 0, lon: 0 })))
-  page = await start()
+  await page.reload()
+  await page.waitForSelector('#next')
   for (let i = 0; i < 3; i++) await page.click('#next')
   await page.click('#open')
   await expect(page.locator('#caption')).toContainText('RAW + JPEG', { timeout: 60000 })
