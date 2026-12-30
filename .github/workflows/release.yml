@@ -1,0 +1,70 @@
+name: Draft release
+
+# Builds the reviewed main commit below, not this branch, and attaches the APK to a draft release.
+on:
+  push:
+    branches: [claude/project-thread-jw6uhg]
+
+permissions:
+  contents: write
+
+env:
+  SOURCE: 3cdc13f
+  VERSION: 0.1.0
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the release commit
+        run: |
+          git checkout --detach "$SOURCE"
+          git merge-base --is-ancestor HEAD origin/main
+          grep -q "versionName \"$VERSION\"" android/app/build.gradle
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - run: python3 -m pip install numpy==2.3.5
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
+
+      - run: npm ci
+
+      - run: npm run sync
+
+      - name: Test and build the APK
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="night-arc-$VERSION.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" | head -3
+          sha256sum "$apk"
+          gh release create "v$VERSION" "$apk" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+            --target "$(git rev-parse HEAD)" --title "Night Arc $VERSION" --notes "Draft"
