@@ -1,14 +1,42 @@
 const rad = Math.PI / 180
+
+// The sky changes every few seconds, but the aim marker moves all the time. Keep the
+// finished sky in a second canvas, so that a new aim only copies it and adds the marker.
+let cached = {}
 export function draw(canvas, sky, target, aim) {
   const { width: w, height: h } = canvas.getBoundingClientRect()
   const scale = Math.min(window.devicePixelRatio || 1, 3)
-  canvas.width = w * scale
-  canvas.height = h * scale
+  const last = cached
+  const same =
+    last.canvas === canvas &&
+    last.sky === sky &&
+    last.target === target &&
+    last.w === w &&
+    last.h === h &&
+    last.scale === scale
+  if (same && !aim && !last.aim) return last.hits
   const c = canvas.getContext('2d')
+  if (!same) {
+    canvas.width = w * scale
+    canvas.height = h * scale
+    const layer = document.createElement('canvas')
+    layer.width = canvas.width
+    layer.height = canvas.height
+    cached = { canvas, sky, target, w, h, scale, layer }
+    cached.hits = paint(layer.getContext('2d'), w, h, scale, sky, target)
+  }
+  cached.aim = aim
+  c.clearRect(0, 0, canvas.width, canvas.height)
+  if (cached.layer.width && cached.layer.height) c.drawImage(cached.layer, 0, 0)
+  if (aim) paint(c, w, h, scale, null, target, aim)
+  return cached.hits
+}
+
+// Paints the sky, or only the aim marker when there is no sky.
+function paint(c, w, h, scale, sky, target, aim) {
   const R = Math.min(w, h) / 2 - 24
   if (R < 20) return []
-  c.scale(scale, scale)
-  c.translate(w / 2, h / 2)
+  c.setTransform(scale, 0, 0, scale, (w / 2) * scale, (h / 2) * scale)
   const point = ({ az, alt }) => [
     -R * (1 - alt / 90) * Math.sin(az * rad),
     -R * (1 - alt / 90) * Math.cos(az * rad),
@@ -42,6 +70,11 @@ export function draw(canvas, sky, target, aim) {
     c.fillStyle = color
     c.fillText(t, x, y)
   }
+  if (!sky) {
+    marker()
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    return []
+  }
   ring(0, 0, R, '#0b0d10', true)
   c.setLineDash([2, 4])
   for (const r of [1 / 3, 2 / 3]) ring(0, 0, R * r, '#393d41')
@@ -63,16 +96,33 @@ export function draw(canvas, sky, target, aim) {
       '#dedede',
     ),
   )
+  c.strokeStyle = '#383c40'
+  c.beginPath()
   for (const path of sky.lines) {
     for (let i = 1; i < path.length; i++) {
-      if (path[i].alt > 0 && path[i - 1].alt > 0)
-        line(...point(path[i - 1]), ...point(path[i]), '#383c40')
+      if (path[i].alt > 0 && path[i - 1].alt > 0) {
+        c.moveTo(...point(path[i - 1]))
+        c.lineTo(...point(path[i]))
+      }
     }
   }
-  for (const s of sky.stars) {
-    const [x, y] = point(s)
-    const size = Math.max(0.45, 1.9 - 0.28 * s.mag)
-    ring(x, y, size, s.mag < 3 ? '#f8f8f8' : s.mag < 4.5 ? '#c4c8ca' : '#898c90', true)
+  c.stroke()
+  // One path per brightness class. A separate path for each star is slow on phones.
+  for (const [brightest, faintest, color] of [
+    [4.5, Infinity, '#898c90'],
+    [3, 4.5, '#c4c8ca'],
+    [-Infinity, 3, '#f8f8f8'],
+  ]) {
+    c.fillStyle = color
+    c.beginPath()
+    for (const s of sky.stars) {
+      if (!(s.mag >= brightest && s.mag < faintest)) continue
+      const [x, y] = point(s)
+      const size = Math.max(0.45, 1.9 - 0.28 * s.mag)
+      c.moveTo(x + size, y)
+      c.arc(x, y, size, 0, 2 * Math.PI)
+    }
+    c.fill()
   }
   const hits = [],
     labels = []
@@ -119,13 +169,15 @@ export function draw(canvas, sky, target, aim) {
   for (const t of visible.sort((a, b) => (a.mag ?? 0) - (b.mag ?? 0))) {
     if (t !== target && labels.length < (R < 190 ? 5 : 10)) label(t, false)
   }
-  if (aim && aim.alt >= 0) {
+  function marker() {
+    if (aim.alt < 0) return
     const [x, y] = point(aim)
     ring(x, y, 6, 'white')
     ring(x, y, 2, 'white', true)
     if (target.alt >= 0) {
       c.setLineDash([4, 4])
       line(x, y, ...point(target), 'white')
+      c.setLineDash([])
     }
   }
   return hits

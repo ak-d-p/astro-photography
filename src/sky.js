@@ -6,14 +6,19 @@ export const wrap = (a) => ((a % 360) + 360) % 360
 export const delta = (a) => wrap(a + 180) - 180
 const deg = (x) => Math.asin(Math.max(-1, Math.min(1, x))) / rad
 
+// J2000 unit vectors. They never change, so compute them once.
+function vector([ra, dec, mag, name]) {
+  const c = Math.cos(dec * rad)
+  return [c * Math.cos(ra * rad), c * Math.sin(ra * rad), Math.sin(dec * rad), mag, name]
+}
+const starVectors = catalog.stars.map(vector)
+const lineVectors = catalog.lines.map((line) => line.map(vector))
+
 export function sky(lat, lon, date) {
   const site = new Observer(lat, lon, 0)
   const m = Rotation_EQJ_HOR(date, site).rot
   // Rotate J2000 coordinates into north, west and zenith.
-  function project([ra, dec, mag, name]) {
-    const x = Math.cos(ra * rad) * Math.cos(dec * rad)
-    const y = Math.sin(ra * rad) * Math.cos(dec * rad)
-    const z = Math.sin(dec * rad)
+  function project([x, y, z, mag, name]) {
     const dot = (i) => x * m[0][i] + y * m[1][i] + z * m[2][i]
     return {
       name,
@@ -23,9 +28,9 @@ export function sky(lat, lon, date) {
       kind: 'Star',
     }
   }
-  const allStars = catalog.stars.map(project)
+  const allStars = starVectors.map(project)
   const stars = allStars.filter((s) => s.alt >= 0)
-  const lines = catalog.lines.map((line) => line.map(project))
+  const lines = lineVectors.map((line) => line.map(project))
   const targets = allStars.filter((s) => s.name)
   for (const [name, ra, dec, kind] of [
     ['Andromeda', 10.685, 41.269, 'Galaxy · M31'],
@@ -33,7 +38,7 @@ export function sky(lat, lon, date) {
     ['Pleiades', 56.75, 24.117, 'Cluster · M45'],
     ['Galactic Centre', 266.417, -29.008, 'Milky Way'],
   ])
-    targets.push({ ...project([ra, dec]), name, kind })
+    targets.push({ ...project(vector([ra, dec])), name, kind })
   for (const name of ['Moon', 'Jupiter', 'Venus', 'Saturn', 'Mars', 'Mercury', 'Sun']) {
     const eq = Equator(name, date, site, true, true)
     const { altitude: alt, azimuth: az } = Horizon(date, site, eq.ra, eq.dec)
